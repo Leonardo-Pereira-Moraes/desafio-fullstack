@@ -43,7 +43,7 @@ const SEED_PRODUCTS = [
     name: 'Kit Filtrado V60',
     description: 'Coador V60 02, 40 filtros de papel e jarra medidora.',
     price_cents: 12990,
-    image: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=600',
+    image: 'https://images.unsplash.com/photo-1771508732063-24f21809d45d?w=600',
   },
 ];
 
@@ -128,13 +128,16 @@ export function createDb(file = ':memory:') {
     'shipping_state',
   ]);
 
-  const count = db.prepare('SELECT COUNT(*) AS n FROM products').get().n;
-  if (count === 0) {
-    const insert = db.prepare(
-      'INSERT INTO products (id, name, description, price_cents, image) VALUES (@id, @name, @description, @price_cents, @image)',
-    );
-    const seed = db.transaction((rows) => rows.forEach((r) => insert.run(r)));
-    seed(SEED_PRODUCTS);
-  }
+  // Mantém o catálogo igual ao SEED_PRODUCTS, inclusive em bancos já criados.
+  const saveProduct = db.prepare(
+    `INSERT INTO products (id, name, description, price_cents, image)
+     VALUES (@id, @name, @description, @price_cents, @image)
+     ON CONFLICT (id) DO UPDATE SET
+       name = excluded.name,
+       description = excluded.description,
+       price_cents = excluded.price_cents,
+       image = excluded.image`,
+  );
+  db.transaction(() => SEED_PRODUCTS.forEach((product) => saveProduct.run(product)))();
   return db;
 }
