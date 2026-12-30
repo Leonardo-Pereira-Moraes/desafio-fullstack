@@ -1,6 +1,6 @@
 # Grão Certo — loja de cafés especiais
 
-Projeto do desafio técnico **Desenvolvedor Full Stack Júnior**. É uma pequena loja virtual com fluxo completo de compra: o usuário escolhe produtos, preenche os dados, inicia um pagamento e acompanha o status do pedido.
+Projeto do desafio técnico **Desenvolvedor Full Stack Júnior**. É uma pequena loja virtual com fluxo completo de compra: o usuário escolhe produtos, informa os dados e o endereço de entrega, inicia um pagamento e acompanha o status do pedido.
 
 > **Sobre o pagamento:** a loja usa o Pix da gateway **Juntos Se Faz em staging** (ambiente de testes, sem dinheiro real). Sem token, ela roda com uma **simulação local identificada**. Veja [Pagamentos](#pagamentos).
 
@@ -43,7 +43,7 @@ npm install
 npm start                 # http://localhost:3001  |  docs em http://localhost:3001/docs
 ```
 
-O banco SQLite (`backend/data/loja.db`) e os produtos de exemplo são criados automaticamente na primeira execução. Não há migrations manuais nem banco externo para configurar. Para começar do zero, pare a API e apague a pasta `backend/data`.
+O banco SQLite (`backend/data/loja.db`) e os produtos de exemplo são criados automaticamente na primeira execução. Não há migrations manuais nem banco externo para configurar. Ao iniciar, a API atualiza o catálogo com a lista de produtos do `db.js`. Para começar do zero, pare a API e apague a pasta `backend/data`.
 
 O `.env.example` já vem com `PAYMENT_GATEWAY=mock`, então o projeto roda sem token. Para usar a gateway, veja [Usar a Juntos Se Faz](#usar-a-juntos-se-faz).
 
@@ -89,11 +89,19 @@ Nenhum segredo vai para o navegador nem para o repositório (`.env` está no `.g
 ## Fluxo da aplicação
 
 1. **Loja:** lista os produtos (`GET /api/products`) e monta o carrinho (guardado no `localStorage`).
-2. **Checkout:** valida o formulário no cliente e no servidor e cria o pedido (`POST /api/orders`). O **total é sempre calculado no servidor**, com os preços do banco.
+2. **Checkout:** pede os dados e o endereço de entrega, valida no cliente e no servidor e cria o pedido (`POST /api/orders`). O **total é sempre calculado no servidor**, com os preços do banco.
 3. **Pagamento:** `POST /api/orders/:id/payments` faz o backend criar o Pix na gateway e guardar o código.
 4. **Tela do Pix:** a página `/pagamento/:id` mostra o código copia e cola. Como ele não pode ser pago, três botões simulam o resultado: aprovar, recusar ou cancelar.
 5. **Resultado:** o backend pede o resultado à gateway e só depois atualiza o pagamento e o pedido, na mesma transação.
 6. **Status do pedido:** a página `/pedido/:id` mostra o estado atual e permite tentar de novo após recusa, cancelamento ou falha.
+
+### Interface
+
+- Barra de etapas (Carrinho → Pagamento → Confirmação) durante a compra.
+- Aviso ao adicionar um produto e ao chegar no limite de 10 unidades.
+- Erros mostrados em cada campo do formulário, com foco no primeiro que precisa de correção.
+- Resultado do pagamento em destaque na página do pedido.
+- Layout adaptado para celular e computador, com navegação por teclado e textos para leitores de tela.
 
 ### Estados
 
@@ -220,6 +228,8 @@ Usei a IA para escrever código mais rápido. As decisões, os testes e a respon
 | --- | --- |
 | Integrar a gateway real, mesmo pagando a ativação | Uma simulação sozinha não mostraria a integração funcionando de verdade |
 | Manter SQLite em vez de PostgreSQL com Docker | O Docker não roda na minha máquina hoje, e eu não quis entregar algo que não pude testar |
+| Pedir o endereço completo no checkout, em vez de só mudar o texto para "retirada na loja" | A loja promete entrega, então o pedido precisa ter para onde ser enviado |
+| Melhorar a interface antes de entregar | O topo estava sem vida e o carrinho não mostrava as fotos dos produtos |
 | Commits pequenos, uma branch por etapa | Cada mudança pode ser entendida, testada e revertida sozinha |
 
 **Problemas que encontrei testando**
