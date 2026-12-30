@@ -1,6 +1,6 @@
 import 'dotenv/config';
 
-// Valor do .env.example: serve para rodar localmente, mas é público.
+// Valor do .env.example. É público, então não serve para produção.
 const EXAMPLE_SECRET = 'troque-por-um-segredo-longo';
 
 export function loadConfig(overrides = {}) {
@@ -9,9 +9,7 @@ export function loadConfig(overrides = {}) {
     port: Number(process.env.PORT ?? 3001),
     dbFile: process.env.DB_FILE ?? './data/loja.db',
     frontendUrl: process.env.FRONTEND_URL ?? 'http://localhost:5173',
-    publicApiUrl: process.env.PUBLIC_API_URL ?? 'http://localhost:3001',
     paymentGateway: process.env.PAYMENT_GATEWAY ?? 'mock',
-    // Segredo usado para assinar/verificar webhooks. Nunca vai para o frontend.
     webhookSecret: process.env.WEBHOOK_SECRET ?? '',
     gatewayApiKey: process.env.GATEWAY_API_KEY ?? '',
     gatewayBaseUrl: process.env.GATEWAY_BASE_URL ?? '',
