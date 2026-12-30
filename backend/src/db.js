@@ -1,4 +1,22 @@
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
+
+// SQLite nativo do Node: não exige compilar nada na instalação.
+class Database extends DatabaseSync {
+  /** Devolve uma função que executa `fn` por inteiro ou desfaz tudo se der erro. */
+  transaction(fn) {
+    return (...args) => {
+      this.exec('BEGIN');
+      try {
+        const result = fn(...args);
+        this.exec('COMMIT');
+        return result;
+      } catch (err) {
+        this.exec('ROLLBACK');
+        throw err;
+      }
+    };
+  }
+}
 
 const SEED_PRODUCTS = [
   {
@@ -67,7 +85,7 @@ CREATE TABLE IF NOT EXISTS payments (
   gateway_reference TEXT,
   checkout_url TEXT,
   amount_cents INTEGER NOT NULL,
-  status TEXT NOT NULL CHECK (status IN ('PENDING','APPROVED','DECLINED','CANCELLED')),
+  status TEXT NOT NULL CHECK (status IN ('PENDING','APPROVED','DECLINED','CANCELLED','ERROR')),
   idempotency_key TEXT UNIQUE,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -81,8 +99,8 @@ CREATE TABLE IF NOT EXISTS webhook_events (
 
 export function createDb(file = ':memory:') {
   const db = new Database(file);
-  db.pragma('journal_mode = WAL');
-  db.pragma('foreign_keys = ON');
+  db.exec('PRAGMA journal_mode = WAL');
+  db.exec('PRAGMA foreign_keys = ON');
   db.exec(SCHEMA);
 
   const count = db.prepare('SELECT COUNT(*) AS n FROM products').get().n;
