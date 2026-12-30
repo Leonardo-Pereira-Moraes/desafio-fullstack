@@ -1,0 +1,151 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createApp } from '../src/app.js';
+import { loadConfig } from '../src/config.js';
+import { sign } from '../src/gateways/signature.js';
+
+const config = loadConfig({ dbFile: ':memory:', webhookSecret: 'test-secret', paymentGateway: 'mock' });
+let server;
+let base;
+
+before(async () => {
+  const { app } = createApp(config);
+  await new Promise((resolve) => {
+    server = app.listen(0, resolve);
+  });
+  base = `http://localhost:${server.address().port}/api`;
+});
+after(() => server.close());
+
+const call = async (path, { method = 'GET', body, headers = {}, raw } = {}) => {
+  const res = await fetch(base + path, {
+    method,
+    headers: { ...(raw ? {} : { 'content-type': 'application/json' }), ...headers },
+    body: raw ?? (body ? JSON.stringify(body) : undefined),
+  });
+  const text = await res.text();
+  return { status: res.status, data: text ? JSON.parse(text) : null };
+};
+
+const customer = { name: 'Maria Silva', email: 'maria@email.com', phone: '(64) 99999-0000' };
+const newOrder = (items = [{ productId: 'cafe-bourbon-250', quantity: 2 }]) =>
+  call('/orders', { method: 'POST', body: { customer, items } });
+
+test('lista produtos', async () => {
+  const { status, data } = await call('/products');
+  assert.equal(status, 200);
+  assert.ok(data.length >= 3);
+});
+
+test('cria pedido calculando o total no servidor', async () => {
+  const { status, data } = await call('/orders', {
+    method: 'POST',
+    body: { customer, items: [{ productId: 'cafe-bourbon-250', quantity: 2 }], totalCents: 1 },
+  });
+  assert.equal(status, 201);
+  assert.equal(data.totalCents, 4290 * 2);
+  assert.equal(data.status, 'PENDING_PAYMENT');
+});
+
+test('rejeita dados inválidos', async () => {
+  const bad = await call('/orders', { method: 'POST', body: { customer: { name: 'A', email: 'x' }, items: [] } });
+  assert.equal(bad.status, 400);
+  assert.ok(bad.data.details.length >= 2);
+  const missing = await newOrder([{ productId: 'nao-existe', quantity: 1 }]);
+  assert.equal(missing.status, 400);
+});
+
+test('fluxo completo: pedido -> pagamento -> webhook aprovado -> pago', async () => {
+  const order = (await newOrder()).data;
+  const pay = await call(`/orders/${order.id}/payments`, { method: 'POST' });
+  assert.equal(pay.status, 201);
+  assert.equal(pay.data.status, 'PENDING');
+  assert.match(pay.data.checkoutUrl, /mock-gateway/);
+
+  const decision = await call(`/mock-gateway/payments/${pay.data.id}/decision`, {
+    method: 'POST',
+    body: { decision: 'approve' },
+  });
+  assert.equal(decision.data.status, 'APPROVED');
+
+  const final = await call(`/orders/${order.id}`);
+  assert.equal(final.data.status, 'PAID');
+  assert.equal(final.data.payment.status, 'APPROVED');
+
+  const again = await call(`/orders/${order.id}/payments`, { method: 'POST' });
+  assert.equal(again.status, 409);
+});
+
+test('pagamento recusado marca falha e permite nova tentativa', async () => {
+  const order = (await newOrder()).data;
+  const pay = (await call(`/orders/${order.id}/payments`, { method: 'POST' })).data;
+  await call(`/mock-gateway/payments/${pay.id}/decision`, { method: 'POST', body: { decision: 'decline' } });
+  assert.equal((await call(`/orders/${order.id}`)).data.status, 'FAILED');
+
+  const retry = await call(`/orders/${order.id}/payments`, { method: 'POST' });
+  assert.equal(retry.status, 201);
+  assert.equal((await call(`/orders/${order.id}`)).data.status, 'PENDING_PAYMENT');
+});
+
+test('cancelamento marca o pedido como cancelado', async () => {
+  const order = (await newOrder()).data;
+  const pay = (await call(`/orders/${order.id}/payments`, { method: 'POST' })).data;
+  await call(`/mock-gateway/payments/${pay.id}/decision`, { method: 'POST', body: { decision: 'cancel' } });
+  assert.equal((await call(`/orders/${order.id}`)).data.status, 'CANCELLED');
+});
+
+test('Idempotency-Key não duplica pagamento', async () => {
+  const order = (await newOrder()).data;
+  const headers = { 'Idempotency-Key': 'abc-123' };
+  const first = await call(`/orders/${order.id}/payments`, { method: 'POST', headers });
+  const second = await call(`/orders/${order.id}/payments`, { method: 'POST', headers });
+  assert.equal(first.status, 201);
+  assert.equal(second.status, 200);
+  assert.equal(second.data.id, first.data.id);
+  assert.ok(second.data.checkoutUrl);
+});
+
+test('não permite dois pagamentos em andamento no mesmo pedido', async () => {
+  const order = (await newOrder()).data;
+  await call(`/orders/${order.id}/payments`, { method: 'POST' });
+  const second = await call(`/orders/${order.id}/payments`, { method: 'POST' });
+  assert.equal(second.status, 409);
+});
+
+test('webhook rejeita assinatura inválida e valor divergente', async () => {
+  const order = (await newOrder()).data;
+  const pay = (await call(`/orders/${order.id}/payments`, { method: 'POST' })).data;
+  const body = JSON.stringify({ event_id: 'e1', payment_id: pay.id, status: 'APPROVED', amount_cents: pay.amountCents });
+
+  const noSig = await call('/webhooks/payments', { method: 'POST', raw: body, headers: { 'x-signature': 'deadbeef' } });
+  assert.equal(noSig.status, 401);
+
+  const wrongAmount = JSON.stringify({ event_id: 'e2', payment_id: pay.id, status: 'APPROVED', amount_cents: 1 });
+  const bad = await call('/webhooks/payments', {
+    method: 'POST',
+    raw: wrongAmount,
+    headers: { 'x-signature': sign(Buffer.from(wrongAmount), config.webhookSecret) },
+  });
+  assert.equal(bad.status, 400);
+  assert.equal((await call(`/orders/${order.id}`)).data.status, 'PENDING_PAYMENT');
+});
+
+test('webhook repetido é ignorado e pagamento final não é reaberto', async () => {
+  const order = (await newOrder()).data;
+  const pay = (await call(`/orders/${order.id}/payments`, { method: 'POST' })).data;
+  const send = (event) => {
+    const raw = JSON.stringify(event);
+    return call('/webhooks/payments', {
+      method: 'POST',
+      raw,
+      headers: { 'x-signature': sign(Buffer.from(raw), config.webhookSecret) },
+    });
+  };
+  const approved = { event_id: 'evt-1', payment_id: pay.id, status: 'APPROVED', amount_cents: pay.amountCents };
+  assert.equal((await send(approved)).data.updated, true);
+  assert.equal((await send(approved)).data.duplicate, true);
+
+  const late = await send({ ...approved, event_id: 'evt-2', status: 'DECLINED' });
+  assert.equal(late.data.ignored, true);
+  assert.equal((await call(`/orders/${order.id}`)).data.status, 'PAID');
+});
