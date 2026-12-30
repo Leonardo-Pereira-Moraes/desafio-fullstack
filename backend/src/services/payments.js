@@ -20,7 +20,7 @@ export function createPaymentService({ db, gateway, config }) {
      VALUES (@id, @orderId, @gateway, @amount, 'PENDING', @key)`,
   );
   const setReference = db.prepare(
-    "UPDATE payments SET gateway_reference = ?, checkout_url = ?, updated_at = datetime('now') WHERE id = ?",
+    "UPDATE payments SET gateway_reference = ?, checkout_url = ?, pix_code = ?, updated_at = datetime('now') WHERE id = ?",
   );
   const setOrderStatus = db.prepare("UPDATE orders SET status = ?, updated_at = datetime('now') WHERE id = ?");
   const finishPayment = db.prepare(
@@ -39,6 +39,7 @@ export function createPaymentService({ db, gateway, config }) {
     gateway: payment.gateway,
     amountCents: payment.amount_cents,
     checkoutUrl,
+    pixCode: payment.status === 'PENDING' ? payment.pix_code : null,
   });
 
   /** O gateway não criou o pagamento: registra o erro e libera nova tentativa. */
@@ -92,7 +93,7 @@ export function createPaymentService({ db, gateway, config }) {
       registerGatewayError(paymentId, orderId);
       throw badGateway('Não foi possível iniciar o pagamento agora. Tente novamente.');
     }
-    setReference.run(result.gatewayReference, result.checkoutUrl, paymentId);
+    setReference.run(result.gatewayReference, result.checkoutUrl, result.pixCode ?? null, paymentId);
 
     return { payment: view(getPayment.get(paymentId), result.checkoutUrl), created: true };
   }
@@ -101,6 +102,37 @@ export function createPaymentService({ db, gateway, config }) {
     const payment = getPayment.get(paymentId);
     if (!payment) throw notFound('Pagamento');
     return view(payment, payment.status === 'PENDING' ? payment.checkout_url : null);
+  }
+
+  /** Grava o resultado. Só muda quem ainda está PENDING, então o primeiro resultado vence. */
+  const settle = db.transaction((payment, status) => {
+    if (finishPayment.run(status, payment.id).changes === 0) return false;
+    setOrderStatus.run(ORDER_STATUS_BY_PAYMENT[status], payment.order_id);
+    return true;
+  });
+
+  /**
+   * Ambiente de testes: pede à gateway para aprovar, recusar ou cancelar.
+   * O staging aceita qualquer pedido, então a transição é validada aqui, antes e
+   * depois da chamada (outra requisição pode ter finalizado o pagamento no meio).
+   */
+  async function decide(paymentId, decision) {
+    const payment = getPayment.get(paymentId);
+    if (!payment) throw notFound('Pagamento');
+    if (payment.status !== 'PENDING') throw conflict('Este pagamento já foi finalizado');
+    if (payment.gateway !== gateway.name) throw conflict('Este pagamento foi criado em outra gateway');
+    if (!payment.gateway_reference) throw conflict('O pagamento ainda está sendo iniciado. Aguarde alguns segundos.');
+
+    let status;
+    try {
+      status = await gateway.decidePayment(payment.gateway_reference, decision);
+    } catch (err) {
+      // O pagamento continua PENDING: sem resposta da gateway, nada é aprovado.
+      console.error(`Falha no gateway ao finalizar o pagamento ${paymentId}:`, err.message);
+      throw badGateway('Não foi possível falar com a gateway agora. Tente novamente.');
+    }
+    if (!settle(payment, status)) throw conflict('Este pagamento já foi finalizado');
+    return get(paymentId);
   }
 
   /**
@@ -154,5 +186,5 @@ export function createPaymentService({ db, gateway, config }) {
     return handleWebhook(body, sign(body, config.webhookSecret));
   }
 
-  return { start, get, handleWebhook, emitMockEvent };
+  return { start, get, decide, canDecide: Boolean(gateway.decidePayment), handleWebhook, emitMockEvent };
 }

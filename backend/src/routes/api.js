@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { parse, createOrderSchema, mockDecisionSchema } from '../validation.js';
+import { parse, createOrderSchema, decisionSchema } from '../validation.js';
 import { notFound } from '../errors.js';
 
 // Envolve handlers async para que erros cheguem ao middleware de erro.
@@ -54,10 +54,22 @@ export function createApiRouter({ db, orders, payments, config }) {
   if (config.paymentGateway === 'mock') {
     router.get('/mock-gateway/payments/:id', (req, res) => res.json(payments.get(req.params.id)));
     router.post('/mock-gateway/payments/:id/decision', (req, res) => {
-      const { decision } = parse(mockDecisionSchema, req.body);
+      const { decision } = parse(decisionSchema, req.body);
       payments.emitMockEvent(req.params.id, decision);
       res.json(payments.get(req.params.id));
     });
+  }
+
+  // Só existe com gateway de TESTES que permite simular o resultado (Juntos Se Faz staging).
+  // Uma gateway de produção não teria decidePayment: lá quem decide é o banco do cliente.
+  if (payments.canDecide) {
+    router.post(
+      '/sandbox/payments/:id/decision',
+      wrap(async (req, res) => {
+        const { decision } = parse(decisionSchema, req.body);
+        res.json(await payments.decide(req.params.id, decision));
+      }),
+    );
   }
 
   return router;

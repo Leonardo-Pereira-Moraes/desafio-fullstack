@@ -31,7 +31,7 @@ export const webhookSchema = z.object({
   amount_cents: z.number().int().positive(),
 });
 
-export const mockDecisionSchema = z.object({
+export const decisionSchema = z.object({
   decision: z.enum(['approve', 'decline', 'cancel']),
 });
 

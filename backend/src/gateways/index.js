@@ -1,13 +1,13 @@
 import { createMockGateway } from './mock.js';
+import { createJuntosSeFazGateway } from './juntos-se-faz.js';
 
 export function createGateway(config) {
   switch (config.paymentGateway) {
     case 'mock':
       return createMockGateway(config);
+    case 'juntos-se-faz':
+      return createJuntosSeFazGateway(config);
     default:
-      // Ponto de extensão: adicionar aqui o adapter do sandbox real
-      // (ex.: JuntosSeFaz ou Pagsmile), usando config.gatewayApiKey e
-      // config.gatewayBaseUrl no backend.
       throw new Error(`Gateway de pagamento não suportado: ${config.paymentGateway}`);
   }
 }

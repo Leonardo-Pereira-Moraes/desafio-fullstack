@@ -84,6 +84,7 @@ CREATE TABLE IF NOT EXISTS payments (
   gateway TEXT NOT NULL,
   gateway_reference TEXT,
   checkout_url TEXT,
+  pix_code TEXT,
   amount_cents INTEGER NOT NULL,
   status TEXT NOT NULL CHECK (status IN ('PENDING','APPROVED','DECLINED','CANCELLED','ERROR')),
   idempotency_key TEXT UNIQUE,
@@ -102,6 +103,10 @@ export function createDb(file = ':memory:') {
   db.exec('PRAGMA journal_mode = WAL');
   db.exec('PRAGMA foreign_keys = ON');
   db.exec(SCHEMA);
+
+  // Bancos criados antes da integração com Pix ainda não têm esta coluna.
+  const columns = db.prepare('PRAGMA table_info(payments)').all().map((c) => c.name);
+  if (!columns.includes('pix_code')) db.exec('ALTER TABLE payments ADD COLUMN pix_code TEXT');
 
   const count = db.prepare('SELECT COUNT(*) AS n FROM products').get().n;
   if (count === 0) {
