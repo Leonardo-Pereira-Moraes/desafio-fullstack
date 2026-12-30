@@ -103,6 +103,11 @@ export default function Order() {
         {order.customer.name} · {order.customer.email}
           {order.payment && <> · {order.payment.gateway === 'mock' ? 'Pagamento simulado' : 'Pix via Juntos Se Faz'}</>}
       </p>
+      {order.shipping && (
+        <p className="muted small">
+          Entrega em {order.shipping.city} - {order.shipping.state}
+        </p>
+      )}
 
       <div className="actions">
         {order.status === 'PENDING_PAYMENT' && order.payment?.status === 'PENDING' && (

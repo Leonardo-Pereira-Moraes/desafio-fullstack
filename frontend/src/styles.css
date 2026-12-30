@@ -78,9 +78,16 @@ ul { list-style: none; margin: 0; padding: 0; }
 
 .field { display: block; margin-bottom: 1rem; }
 .field > span:first-child { display: block; font-weight: 600; margin-bottom: 0.3rem; font-size: 0.92rem; }
-.field input { width: 100%; padding: 0.7rem 0.8rem; border: 1px solid #c9b8a3; border-radius: 10px; font: inherit; background: #fff; min-height: 44px; }
-.field input[aria-invalid='true'] { border-color: var(--error); }
+.field input, .field select { width: 100%; padding: 0.7rem 0.8rem; border: 1px solid #c9b8a3; border-radius: 10px; font: inherit; background: #fff; min-height: 44px; }
+.field input[aria-invalid='true'], .field select[aria-invalid='true'] { border-color: var(--error); }
 .field-error { display: block; color: var(--error); font-size: 0.85rem; margin-top: 0.25rem; }
+
+.field input, .field select { scroll-margin-top: 7rem; }
+.btn-block + .small { margin-top: 0.6rem; }
+.field-wide { grid-column: 1 / -1; }
+.form-section { margin-top: 1.5rem; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 0.75rem; }
+.shipping { display: flex; justify-content: space-between; margin: 1rem 0 0; color: var(--muted); }
 
 .alert { padding: 0.8rem 1rem; border-radius: 10px; margin-bottom: 1rem; }
 .alert-error { background: #fbe9e7; color: var(--error); border: 1px solid #f0c4bf; }
