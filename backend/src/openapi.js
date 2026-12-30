@@ -79,6 +79,28 @@ export const openapi = {
         },
       },
     },
+    '/api/sandbox/payments/{id}/decision': {
+      post: {
+        summary: '[SANDBOX] Pede à gateway de testes para aprovar, recusar ou cancelar',
+        description: 'Disponível apenas com `PAYMENT_GATEWAY=juntos-se-faz` (staging, sem dinheiro real).',
+        parameters: [idParam()],
+        requestBody: {
+          required: true,
+          content: json({
+            type: 'object',
+            required: ['decision'],
+            properties: { decision: { type: 'string', enum: ['approve', 'decline', 'cancel'] } },
+          }),
+        },
+        responses: {
+          200: { description: 'Pagamento atualizado', content: json(ref('Payment')) },
+          400: err('Decisão inválida'),
+          404: err('Pagamento não encontrado'),
+          409: err('Pagamento já finalizado'),
+          502: err('Falha na gateway; o pagamento continua pendente'),
+        },
+      },
+    },
     '/api/mock-gateway/payments/{id}/decision': {
       post: {
         summary: '[MOCK] Simula a decisão do usuário no checkout do gateway',
@@ -158,6 +180,7 @@ export const openapi = {
           gateway: { type: 'string', example: 'mock' },
           amountCents: { type: 'integer' },
           checkoutUrl: { type: 'string', nullable: true },
+          pixCode: { type: 'string', nullable: true, description: 'Código Pix simulado, só enquanto o pagamento está pendente' },
         },
       },
       WebhookEvent: {
