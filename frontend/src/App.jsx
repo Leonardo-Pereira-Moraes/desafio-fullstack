@@ -3,6 +3,7 @@ import { useCart } from './cart.jsx';
 import Home from './pages/Home.jsx';
 import Checkout from './pages/Checkout.jsx';
 import Order from './pages/Order.jsx';
+import Payment from './pages/Payment.jsx';
 import MockGateway from './pages/MockGateway.jsx';
 
 export default function App() {
@@ -27,6 +28,7 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/checkout" element={<Checkout />} />
           <Route path="/pedido/:id" element={<Order />} />
+          <Route path="/pagamento/:paymentId" element={<Payment />} />
           <Route path="/mock-gateway/:paymentId" element={<MockGateway />} />
           <Route
             path="*"

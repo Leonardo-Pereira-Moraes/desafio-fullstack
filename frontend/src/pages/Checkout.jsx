@@ -133,7 +133,7 @@ export default function Checkout() {
         <button className="btn btn-block" type="submit" disabled={submitting}>
           {submitting ? 'Processando...' : `Pagar ${formatPrice(total)}`}
         </button>
-        <p className="muted small">Você será levado ao checkout do gateway de pagamento (simulado).</p>
+        <p className="muted small">Você será levado à tela de pagamento. É um ambiente de testes, nada é cobrado.</p>
       </form>
     </div>
   );

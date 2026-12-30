@@ -31,6 +31,8 @@ export const api = {
   startPayment: (orderId, idempotencyKey) =>
     request(`/orders/${orderId}/payments`, { method: 'POST', headers: { 'Idempotency-Key': idempotencyKey } }),
   getPayment: (id) => request(`/payments/${id}`),
+  sandboxDecision: (paymentId, decision) =>
+    request(`/sandbox/payments/${paymentId}/decision`, { method: 'POST', body: { decision } }),
   mockDecision: (paymentId, decision) =>
     request(`/mock-gateway/payments/${paymentId}/decision`, { method: 'POST', body: { decision } }),
 };
