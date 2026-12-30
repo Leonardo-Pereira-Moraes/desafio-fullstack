@@ -151,7 +151,7 @@ test('webhook repetido é ignorado e pagamento final não é reaberto', async ()
 });
 
 test('falha do gateway responde 502 e permite tentar de novo com a mesma chave', async (t) => {
-  t.mock.method(console, 'error', () => {}); // a falha é proposital: não polui a saída dos testes
+  t.mock.method(console, 'error', () => {});
   let online = false;
   const gateway = {
     name: 'mock',

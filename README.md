@@ -79,7 +79,6 @@ São 25 testes, que não usam internet nem token (a gateway é substituída por 
 | `PORT` | Porta da API (padrão 3001) |
 | `DB_FILE` | Caminho do arquivo SQLite |
 | `FRONTEND_URL` | Origem permitida no CORS e base da URL do checkout simulado |
-| `PUBLIC_API_URL` | URL pública da API |
 | `PAYMENT_GATEWAY` | `mock` (padrão, simulação local) ou `juntos-se-faz` (staging) |
 | `WEBHOOK_SECRET` | **Obrigatória.** Segredo HMAC usado para assinar e verificar webhooks. A API não inicia sem ela e recusa o valor de exemplo com `NODE_ENV=production` |
 | `GATEWAY_API_KEY` | Token de staging da Juntos Se Faz. Obrigatório com `PAYMENT_GATEWAY=juntos-se-faz`; usado só no backend |
