@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
-import { useCart } from '../cart.jsx';
+import { MAX_QUANTITY, useCart } from '../cart.jsx';
 import { formatPrice } from '../format.js';
 
 export default function Home() {
   const { add, items } = useCart();
   const [state, setState] = useState({ status: 'loading', products: [], error: '' });
-  const [justAdded, setJustAdded] = useState('');
+  const [notice, setNotice] = useState(null);
 
   const load = useCallback(() => {
     api
@@ -23,11 +23,21 @@ export default function Home() {
     load();
   }
 
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = setTimeout(() => setNotice(null), 2500);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
   const inCart = (id) => items.find((i) => i.product.id === id)?.quantity ?? 0;
 
   function handleAdd(product) {
+    if (inCart(product.id) >= MAX_QUANTITY) {
+      setNotice({ text: `Limite de ${MAX_QUANTITY} unidades de ${product.name}` });
+      return;
+    }
     add(product);
-    setJustAdded(`${product.name} adicionado ao carrinho`);
+    setNotice({ text: `${product.name} adicionado ao carrinho` });
   }
 
   return (
@@ -37,9 +47,9 @@ export default function Home() {
         <p>Torra fresca, grãos selecionados e entrega para todo o Brasil.</p>
       </section>
 
-      <p className="sr-only" role="status" aria-live="polite">
-        {justAdded}
-      </p>
+      <div className="toast-area" role="status" aria-live="polite">
+        {notice && <p className="toast">{notice.text}</p>}
+      </div>
 
       {state.status === 'loading' && <p className="muted" role="status">Carregando produtos...</p>}
 

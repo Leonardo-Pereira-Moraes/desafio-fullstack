@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../api.js';
 import Steps from '../Steps.jsx';
-import { useCart } from '../cart.jsx';
+import { MAX_QUANTITY, useCart } from '../cart.jsx';
 import { formatPhone, formatPrice, formatZip } from '../format.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -136,7 +136,8 @@ export default function Checkout() {
           <ul className="cart-list">
             {items.map(({ product, quantity }) => (
               <li key={product.id}>
-                <div>
+                <img className="cart-photo" src={product.image} alt="" />
+                <div className="cart-info">
                   <strong>{product.name}</strong>
                   <div className="muted">{formatPrice(product.priceCents)} cada</div>
                 </div>
@@ -145,7 +146,7 @@ export default function Checkout() {
                     −
                   </button>
                   <span aria-live="polite">{quantity}</span>
-                  <button type="button" className="btn-icon" aria-label={`Aumentar ${product.name}`} disabled={submitting || quantity >= 10} onClick={() => setQuantity(product.id, quantity + 1)}>
+                  <button type="button" className="btn-icon" aria-label={`Aumentar ${product.name}`} disabled={submitting || quantity >= MAX_QUANTITY} onClick={() => setQuantity(product.id, quantity + 1)}>
                     +
                   </button>
                 </div>

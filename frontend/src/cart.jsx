@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 
 const CartContext = createContext(null);
 const KEY = 'graocerto.cart';
+export const MAX_QUANTITY = 10;
 
 function load() {
   try {
@@ -31,7 +32,7 @@ export function CartProvider({ children }) {
         setItems((prev) => {
           const found = prev.find((i) => i.product.id === product.id);
           if (found) {
-            return prev.map((i) => (i.product.id === product.id ? { ...i, quantity: Math.min(10, i.quantity + 1) } : i));
+            return prev.map((i) => (i.product.id === product.id ? { ...i, quantity: Math.min(MAX_QUANTITY, i.quantity + 1) } : i));
           }
           return [...prev, { product, quantity: 1 }];
         });
@@ -40,7 +41,7 @@ export function CartProvider({ children }) {
         setItems((prev) =>
           quantity < 1
             ? prev.filter((i) => i.product.id !== id)
-            : prev.map((i) => (i.product.id === id ? { ...i, quantity: Math.min(10, quantity) } : i)),
+            : prev.map((i) => (i.product.id === id ? { ...i, quantity: Math.min(MAX_QUANTITY, quantity) } : i)),
         );
       },
       clear: () => setItems([]),
