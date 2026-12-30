@@ -12,17 +12,19 @@ export const openapi = {
     title: 'API da Loja de Cafés',
     version: '1.0.0',
     description:
-      'API do desafio Full Stack Júnior. O pagamento usa um **gateway simulado (mock)**: não há cobrança real.',
+      'API da loja Grão Certo. O pagamento usa o Pix da **Juntos Se Faz** (staging) ou uma **simulação local**, conforme `PAYMENT_GATEWAY`. Nos dois casos, não há cobrança real.',
   },
   paths: {
     '/api/products': {
       get: {
+        tags: ['Produtos'],
         summary: 'Lista os produtos',
         responses: { 200: { description: 'Lista de produtos', content: json({ type: 'array', items: ref('Product') }) } },
       },
     },
     '/api/products/{id}': {
       get: {
+        tags: ['Produtos'],
         summary: 'Detalha um produto',
         parameters: [idParam()],
         responses: { 200: { description: 'Produto', content: json(ref('Product')) }, 404: err('Produto não encontrado') },
@@ -30,6 +32,7 @@ export const openapi = {
     },
     '/api/orders': {
       post: {
+        tags: ['Pedidos'],
         summary: 'Cria um pedido (o total é calculado no servidor)',
         requestBody: { required: true, content: json(ref('CreateOrder')) },
         responses: { 201: { description: 'Pedido criado', content: json(ref('Order')) }, 400: err('Dados inválidos') },
@@ -37,6 +40,7 @@ export const openapi = {
     },
     '/api/orders/{id}': {
       get: {
+        tags: ['Pedidos'],
         summary: 'Consulta um pedido e seu último pagamento',
         parameters: [idParam()],
         responses: { 200: { description: 'Pedido', content: json(ref('Order')) }, 404: err('Pedido não encontrado') },
@@ -44,6 +48,7 @@ export const openapi = {
     },
     '/api/orders/{id}/payments': {
       post: {
+        tags: ['Pagamentos'],
         summary: 'Inicia o pagamento de um pedido',
         description:
           'Aceita o header `Idempotency-Key`: repetir a mesma chave devolve o mesmo pagamento (200) sem criar outro.',
@@ -59,6 +64,7 @@ export const openapi = {
     },
     '/api/payments/{id}': {
       get: {
+        tags: ['Pagamentos'],
         summary: 'Consulta um pagamento',
         parameters: [idParam()],
         responses: { 200: { description: 'Pagamento', content: json(ref('Payment')) }, 404: err('Pagamento não encontrado') },
@@ -66,6 +72,7 @@ export const openapi = {
     },
     '/api/webhooks/payments': {
       post: {
+        tags: ['Pagamentos'],
         summary: 'Recebe notificações do gateway',
         description:
           'O header `x-signature` deve conter o HMAC-SHA256 (hex) do corpo bruto, com o `WEBHOOK_SECRET`. Eventos repetidos (mesmo `event_id`) são ignorados e o valor precisa bater com o do pagamento.',
@@ -81,6 +88,7 @@ export const openapi = {
     },
     '/api/sandbox/payments/{id}/decision': {
       post: {
+        tags: ['Ambiente de testes'],
         summary: '[SANDBOX] Pede à gateway de testes para aprovar, recusar ou cancelar',
         description: 'Disponível apenas com `PAYMENT_GATEWAY=juntos-se-faz` (staging, sem dinheiro real).',
         parameters: [idParam()],
@@ -103,6 +111,7 @@ export const openapi = {
     },
     '/api/mock-gateway/payments/{id}/decision': {
       post: {
+        tags: ['Ambiente de testes'],
         summary: '[MOCK] Simula a decisão do usuário no checkout do gateway',
         description: 'Disponível apenas com `PAYMENT_GATEWAY=mock`.',
         parameters: [idParam()],
