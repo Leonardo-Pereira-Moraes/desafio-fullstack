@@ -4,8 +4,15 @@ import { notFound, badRequest } from '../errors.js';
 export function createOrderService(db) {
   const getProduct = db.prepare('SELECT * FROM products WHERE id = ?');
   const insertOrder = db.prepare(
-    `INSERT INTO orders (id, customer_name, customer_email, customer_phone, total_cents, status)
-     VALUES (@id, @name, @email, @phone, @total, 'PENDING_PAYMENT')`,
+    `INSERT INTO orders (
+       id, customer_name, customer_email, customer_phone,
+       shipping_zip, shipping_street, shipping_number, shipping_complement,
+       shipping_neighborhood, shipping_city, shipping_state, total_cents, status
+     ) VALUES (
+       @id, @name, @email, @phone,
+       @zip, @street, @number, @complement,
+       @neighborhood, @city, @state, @total, 'PENDING_PAYMENT'
+     )`,
   );
   const insertItem = db.prepare(
     `INSERT INTO order_items (order_id, product_id, product_name, unit_price_cents, quantity)
@@ -15,7 +22,7 @@ export function createOrderService(db) {
   const getItems = db.prepare('SELECT product_id, product_name, unit_price_cents, quantity FROM order_items WHERE order_id = ?');
   const getLastPayment = db.prepare('SELECT * FROM payments WHERE order_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1');
 
-  const create = db.transaction(({ customer, items }) => {
+  const create = db.transaction(({ customer, address, items }) => {
     const merged = new Map();
     for (const item of items) {
       merged.set(item.productId, (merged.get(item.productId) ?? 0) + item.quantity);
@@ -38,6 +45,13 @@ export function createOrderService(db) {
       name: customer.name,
       email: customer.email,
       phone: customer.phone || null,
+      zip: address.zip,
+      street: address.street,
+      number: address.number,
+      complement: address.complement || null,
+      neighborhood: address.neighborhood,
+      city: address.city,
+      state: address.state,
       total,
     });
     for (const { product, quantity } of lines) {
@@ -58,6 +72,8 @@ export function createOrderService(db) {
       status: order.status,
       totalCents: order.total_cents,
       customer: { name: order.customer_name, email: maskEmail(order.customer_email) },
+      // Quem tem o link do pedido vê só a cidade, nunca o endereço completo.
+      shipping: order.shipping_city ? { city: order.shipping_city, state: order.shipping_state } : null,
       items: getItems.all(order.id).map((i) => ({
         productId: i.product_id,
         name: i.product_name,

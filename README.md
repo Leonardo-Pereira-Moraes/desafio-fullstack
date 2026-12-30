@@ -64,9 +64,9 @@ cd backend
 npm test
 ```
 
-São 25 testes, que não usam internet nem token (a gateway é substituída por uma falsa). Cobrem:
+São 27 testes, que não usam internet nem token (a gateway é substituída por uma falsa). Cobrem:
 
-- pedido: total calculado no servidor e validação dos dados;
+- pedido: total calculado no servidor e validação dos dados e do endereço;
 - pagamento: aprovação, recusa, cancelamento, nova tentativa, idempotência e duas decisões simultâneas;
 - gateway: conversão de valores e status, token inválido, limite de requisições, demora e resposta inesperada;
 - webhook: assinatura inválida, valor divergente e evento repetido;
@@ -158,6 +158,7 @@ Exemplo:
 curl -X POST http://localhost:3001/api/orders \
   -H 'Content-Type: application/json' \
   -d '{"customer":{"name":"Maria Silva","email":"maria@email.com","phone":"(64) 99999-0000"},
+       "address":{"zip":"01001-000","street":"Praça da Sé","number":"100","neighborhood":"Sé","city":"São Paulo","state":"SP"},
        "items":[{"productId":"cafe-bourbon-250","quantity":2}]}'
 ```
 
@@ -167,6 +168,7 @@ curl -X POST http://localhost:3001/api/orders \
   "status": "PENDING_PAYMENT",
   "totalCents": 8580,
   "customer": { "name": "Maria Silva", "email": "ma***@email.com" },
+  "shipping": { "city": "São Paulo", "state": "SP" },
   "items": [{ "productId": "cafe-bourbon-250", "name": "Bourbon Amarelo 250g", "unitPriceCents": 4290, "quantity": 2 }],
   "payment": null
 }
@@ -191,7 +193,7 @@ Erros seguem o formato `{ "error": "mensagem", "details": [{ "field": "...", "me
 ## Segurança e decisões
 
 - Validação de entrada com Zod, limite de tamanho de corpo, rate limit, Helmet e CORS restrito.
-- O e-mail é mascarado ao consultar um pedido (o identificador do pedido é um UUID aleatório).
+- Ao consultar um pedido, o e-mail é mascarado e do endereço só aparecem cidade e estado (o identificador do pedido é um UUID aleatório).
 - Valores monetários em centavos (inteiros), sem ponto flutuante.
 - Nenhum dado do cliente é enviado à gateway: só o valor e o ID do pagamento.
 - SQLite para o projeto rodar sem instalar nada. Com mais acessos simultâneos, o próximo passo seria PostgreSQL.

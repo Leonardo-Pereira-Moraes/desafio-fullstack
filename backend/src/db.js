@@ -61,6 +61,13 @@ CREATE TABLE IF NOT EXISTS orders (
   customer_name TEXT NOT NULL,
   customer_email TEXT NOT NULL,
   customer_phone TEXT,
+  shipping_zip TEXT,
+  shipping_street TEXT,
+  shipping_number TEXT,
+  shipping_complement TEXT,
+  shipping_neighborhood TEXT,
+  shipping_city TEXT,
+  shipping_state TEXT,
   total_cents INTEGER NOT NULL,
   status TEXT NOT NULL CHECK (status IN ('PENDING_PAYMENT','PAID','FAILED','CANCELLED')),
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -96,15 +103,30 @@ CREATE TABLE IF NOT EXISTS webhook_events (
 );
 `;
 
+function addMissingColumns(db, table, columns) {
+  const existing = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+  for (const column of columns) {
+    if (!existing.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`);
+  }
+}
+
 export function createDb(file = ':memory:') {
   const db = new Database(file);
   db.exec('PRAGMA journal_mode = WAL');
   db.exec('PRAGMA foreign_keys = ON');
   db.exec(SCHEMA);
 
-  // Bancos criados antes da integração com Pix ainda não têm esta coluna.
-  const columns = db.prepare('PRAGMA table_info(payments)').all().map((c) => c.name);
-  if (!columns.includes('pix_code')) db.exec('ALTER TABLE payments ADD COLUMN pix_code TEXT');
+  // Atualiza bancos criados por versões anteriores do projeto.
+  addMissingColumns(db, 'payments', ['pix_code']);
+  addMissingColumns(db, 'orders', [
+    'shipping_zip',
+    'shipping_street',
+    'shipping_number',
+    'shipping_complement',
+    'shipping_neighborhood',
+    'shipping_city',
+    'shipping_state',
+  ]);
 
   const count = db.prepare('SELECT COUNT(*) AS n FROM products').get().n;
   if (count === 0) {

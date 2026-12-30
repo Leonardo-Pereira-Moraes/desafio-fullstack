@@ -28,8 +28,16 @@ const call = async (path, { method = 'GET', body, headers = {}, raw } = {}) => {
 };
 
 const customer = { name: 'Maria Silva', email: 'maria@email.com', phone: '(64) 99999-0000' };
+const address = {
+  zip: '01001-000',
+  street: 'Praça da Sé',
+  number: '100',
+  neighborhood: 'Sé',
+  city: 'São Paulo',
+  state: 'SP',
+};
 const newOrder = (items = [{ productId: 'cafe-bourbon-250', quantity: 2 }]) =>
-  call('/orders', { method: 'POST', body: { customer, items } });
+  call('/orders', { method: 'POST', body: { customer, address, items } });
 
 test('lista produtos', async () => {
   const { status, data } = await call('/products');
@@ -40,7 +48,7 @@ test('lista produtos', async () => {
 test('cria pedido calculando o total no servidor', async () => {
   const { status, data } = await call('/orders', {
     method: 'POST',
-    body: { customer, items: [{ productId: 'cafe-bourbon-250', quantity: 2 }], totalCents: 1 },
+    body: { customer, address, items: [{ productId: 'cafe-bourbon-250', quantity: 2 }], totalCents: 1 },
   });
   assert.equal(status, 201);
   assert.equal(data.totalCents, 4290 * 2);
@@ -53,6 +61,24 @@ test('rejeita dados inválidos', async () => {
   assert.ok(bad.data.details.length >= 2);
   const missing = await newOrder([{ productId: 'nao-existe', quantity: 1 }]);
   assert.equal(missing.status, 400);
+});
+
+test('exige um endereço de entrega válido', async () => {
+  const items = [{ productId: 'kit-v60', quantity: 1 }];
+  const fields = async (body) => {
+    const { status, data } = await call('/orders', { method: 'POST', body: { customer, items, ...body } });
+    assert.equal(status, 400);
+    return data.details.map((d) => d.field);
+  };
+  assert.deepEqual(await fields({}), ['address']);
+  assert.deepEqual(await fields({ address: { ...address, zip: '123' } }), ['address.zip']);
+  assert.deepEqual(await fields({ address: { ...address, street: ' ', state: 'XX' } }), ['address.street', 'address.state']);
+});
+
+test('consulta do pedido mostra só a cidade, sem o endereço completo', async () => {
+  const { data } = await newOrder();
+  assert.deepEqual(data.shipping, { city: 'São Paulo', state: 'SP' });
+  assert.doesNotMatch(JSON.stringify(data), /Praça da Sé|01001/);
 });
 
 test('fluxo completo: pedido -> pagamento -> webhook aprovado -> pago', async () => {
@@ -175,7 +201,7 @@ test('falha do gateway responde 502 e permite tentar de novo com a mesma chave',
     return { status: res.status, data: await res.json() };
   };
 
-  const order = (await send('/orders', { body: { customer, items: [{ productId: 'kit-v60', quantity: 1 }] } })).data;
+  const order = (await send('/orders', { body: { customer, address, items: [{ productId: 'kit-v60', quantity: 1 }] } })).data;
   const headers = { 'Idempotency-Key': 'tentativa-1' };
 
   const failed = await send(`/orders/${order.id}/payments`, { headers });

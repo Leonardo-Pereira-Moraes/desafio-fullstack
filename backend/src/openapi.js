@@ -139,7 +139,7 @@ export const openapi = {
       },
       CreateOrder: {
         type: 'object',
-        required: ['customer', 'items'],
+        required: ['customer', 'address', 'items'],
         properties: {
           customer: {
             type: 'object',
@@ -148,6 +148,19 @@ export const openapi = {
               name: { type: 'string', example: 'Maria Silva' },
               email: { type: 'string', example: 'maria@email.com' },
               phone: { type: 'string', example: '(64) 99999-0000' },
+            },
+          },
+          address: {
+            type: 'object',
+            required: ['zip', 'street', 'number', 'neighborhood', 'city', 'state'],
+            properties: {
+              zip: { type: 'string', example: '01001-000' },
+              street: { type: 'string', example: 'Praça da Sé' },
+              number: { type: 'string', example: '100' },
+              complement: { type: 'string', example: 'Sala 2' },
+              neighborhood: { type: 'string', example: 'Sé' },
+              city: { type: 'string', example: 'São Paulo' },
+              state: { type: 'string', example: 'SP' },
             },
           },
           items: {
@@ -167,6 +180,12 @@ export const openapi = {
           status: { type: 'string', enum: ['PENDING_PAYMENT', 'PAID', 'FAILED', 'CANCELLED'] },
           totalCents: { type: 'integer' },
           customer: { type: 'object', properties: { name: { type: 'string' }, email: { type: 'string' } } },
+          shipping: {
+            type: 'object',
+            nullable: true,
+            description: 'Só cidade e estado, para não expor o endereço completo',
+            properties: { city: { type: 'string' }, state: { type: 'string' } },
+          },
           items: { type: 'array', items: { type: 'object' } },
           payment: { nullable: true, allOf: [ref('Payment')] },
         },
