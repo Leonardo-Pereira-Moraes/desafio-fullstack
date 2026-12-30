@@ -7,12 +7,33 @@ const phone = z
   .transform((v) => v.replace(/\D/g, ''))
   .refine((v) => v.length === 0 || v.length === 10 || v.length === 11, 'Telefone deve ter 10 ou 11 dígitos');
 
+const STATES = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
+
+const requiredText = (message, max) => z.string(message).trim().min(1, message).max(max, `Use no máximo ${max} caracteres`);
+
+const addressSchema = z.object(
+  {
+    zip: z
+      .string('Informe o CEP')
+      .transform((v) => v.replace(/\D/g, ''))
+      .refine((v) => v.length === 8, 'CEP deve ter 8 dígitos'),
+    street: requiredText('Informe a rua', 120),
+    number: requiredText('Informe o número', 10),
+    complement: z.string().trim().max(60, 'Use no máximo 60 caracteres').optional(),
+    neighborhood: requiredText('Informe o bairro', 80),
+    city: requiredText('Informe a cidade', 80),
+    state: z.enum(STATES, 'Selecione o estado'),
+  },
+  'Informe o endereço de entrega',
+);
+
 export const createOrderSchema = z.object({
   customer: z.object({
     name: z.string().trim().min(2, 'Informe o nome completo').max(100),
     email: z.string().trim().toLowerCase().email('E-mail inválido').max(120),
     phone: phone.optional(),
   }),
+  address: addressSchema,
   items: z
     .array(
       z.object({

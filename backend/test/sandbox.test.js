@@ -40,7 +40,8 @@ const getOrder = async (id) => (await call(`/orders/${id}`, null, 'GET')).data;
 const decide = (id, decision) => call(`/sandbox/payments/${id}/decision`, { decision });
 const newPayment = async () => {
   const customer = { name: 'Maria Silva', email: 'maria@email.com' };
-  const order = (await call('/orders', { customer, items: [{ productId: 'kit-v60', quantity: 1 }] })).data;
+  const address = { zip: '01001000', street: 'Praça da Sé', number: '1', neighborhood: 'Sé', city: 'São Paulo', state: 'SP' };
+  const order = (await call('/orders', { customer, address, items: [{ productId: 'kit-v60', quantity: 1 }] })).data;
   return (await call(`/orders/${order.id}/payments`)).data;
 };
 

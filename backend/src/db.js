@@ -43,7 +43,7 @@ const SEED_PRODUCTS = [
     name: 'Kit Filtrado V60',
     description: 'Coador V60 02, 40 filtros de papel e jarra medidora.',
     price_cents: 12990,
-    image: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=600',
+    image: 'https://images.unsplash.com/photo-1771508732063-24f21809d45d?w=600',
   },
 ];
 
@@ -61,6 +61,13 @@ CREATE TABLE IF NOT EXISTS orders (
   customer_name TEXT NOT NULL,
   customer_email TEXT NOT NULL,
   customer_phone TEXT,
+  shipping_zip TEXT,
+  shipping_street TEXT,
+  shipping_number TEXT,
+  shipping_complement TEXT,
+  shipping_neighborhood TEXT,
+  shipping_city TEXT,
+  shipping_state TEXT,
   total_cents INTEGER NOT NULL,
   status TEXT NOT NULL CHECK (status IN ('PENDING_PAYMENT','PAID','FAILED','CANCELLED')),
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -96,23 +103,41 @@ CREATE TABLE IF NOT EXISTS webhook_events (
 );
 `;
 
+function addMissingColumns(db, table, columns) {
+  const existing = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+  for (const column of columns) {
+    if (!existing.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`);
+  }
+}
+
 export function createDb(file = ':memory:') {
   const db = new Database(file);
   db.exec('PRAGMA journal_mode = WAL');
   db.exec('PRAGMA foreign_keys = ON');
   db.exec(SCHEMA);
 
-  // Bancos criados antes da integração com Pix ainda não têm esta coluna.
-  const columns = db.prepare('PRAGMA table_info(payments)').all().map((c) => c.name);
-  if (!columns.includes('pix_code')) db.exec('ALTER TABLE payments ADD COLUMN pix_code TEXT');
+  // Atualiza bancos criados por versões anteriores do projeto.
+  addMissingColumns(db, 'payments', ['pix_code']);
+  addMissingColumns(db, 'orders', [
+    'shipping_zip',
+    'shipping_street',
+    'shipping_number',
+    'shipping_complement',
+    'shipping_neighborhood',
+    'shipping_city',
+    'shipping_state',
+  ]);
 
-  const count = db.prepare('SELECT COUNT(*) AS n FROM products').get().n;
-  if (count === 0) {
-    const insert = db.prepare(
-      'INSERT INTO products (id, name, description, price_cents, image) VALUES (@id, @name, @description, @price_cents, @image)',
-    );
-    const seed = db.transaction((rows) => rows.forEach((r) => insert.run(r)));
-    seed(SEED_PRODUCTS);
-  }
+  // Mantém o catálogo igual ao SEED_PRODUCTS, inclusive em bancos já criados.
+  const saveProduct = db.prepare(
+    `INSERT INTO products (id, name, description, price_cents, image)
+     VALUES (@id, @name, @description, @price_cents, @image)
+     ON CONFLICT (id) DO UPDATE SET
+       name = excluded.name,
+       description = excluded.description,
+       price_cents = excluded.price_cents,
+       image = excluded.image`,
+  );
+  db.transaction(() => SEED_PRODUCTS.forEach((product) => saveProduct.run(product)))();
   return db;
 }

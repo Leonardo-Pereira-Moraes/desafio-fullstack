@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
+import Steps from '../Steps.jsx';
 import { formatPrice } from '../format.js';
 
 const STATUS = {
@@ -15,6 +16,21 @@ const GATEWAY_ERROR = {
   tone: 'error',
   text: 'Não conseguimos falar com o gateway de pagamento. Nada foi cobrado e você pode tentar novamente.',
 };
+
+const ICON_PATHS = {
+  ok: 'M14 25l7 7 14-15',
+  error: 'M16 16l16 16M32 16L16 32',
+  warn: 'M24 13v12l8 5',
+};
+
+function ResultIcon({ tone }) {
+  return (
+    <svg className={`result-icon result-${tone}`} viewBox="0 0 48 48" aria-hidden="true">
+      <circle cx="24" cy="24" r="22" />
+      <path d={ICON_PATHS[tone]} />
+    </svg>
+  );
+}
 
 export default function Order() {
   const { id } = useParams();
@@ -77,44 +93,54 @@ export default function Order() {
   const info = order.status === 'FAILED' && order.payment?.status === 'ERROR' ? GATEWAY_ERROR : STATUS[order.status];
 
   return (
-    <section className="card" aria-labelledby="order-title">
-      <p className={`status status-${info.tone}`} role="status" aria-live="polite">
-        {info.title}
-      </p>
-      <h1 id="order-title">Pedido #{order.id.slice(0, 8)}</h1>
-      <p className="muted">{info.text}</p>
+    <>
+      <Steps current={2} done={order.status === 'PAID'} />
+      <section className="card order" aria-labelledby="order-title">
+        <div className="result" role="status" aria-live="polite">
+          <ResultIcon tone={info.tone} />
+          <h1 id="order-title">{info.title}</h1>
+          <p className="muted">{info.text}</p>
+        </div>
 
-      {error && <div className="alert alert-error" role="alert">{error}</div>}
+        <h2>Pedido #{order.id.slice(0, 8)}</h2>
 
-      <ul className="cart-list">
-        {order.items.map((i) => (
-          <li key={i.productId}>
-            <span>
-              {i.quantity}× {i.name}
-            </span>
-            <span>{formatPrice(i.unitPriceCents * i.quantity)}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="total">
-        Total <strong>{formatPrice(order.totalCents)}</strong>
-      </p>
-      <p className="muted small">
-        {order.customer.name} · {order.customer.email}
-          {order.payment && <> · {order.payment.gateway === 'mock' ? 'Pagamento simulado' : 'Pix via Juntos Se Faz'}</>}
-      </p>
+        {error && <div className="alert alert-error" role="alert">{error}</div>}
 
-      <div className="actions">
-        {order.status === 'PENDING_PAYMENT' && order.payment?.status === 'PENDING' && (
-          <button className="btn" onClick={continuePayment}>Continuar pagamento</button>
+        <ul className="cart-list">
+          {order.items.map((i) => (
+            <li key={i.productId}>
+              <span>
+                {i.quantity}× {i.name}
+              </span>
+              <span>{formatPrice(i.unitPriceCents * i.quantity)}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="total">
+          Total <strong>{formatPrice(order.totalCents)}</strong>
+        </p>
+        <p className="muted small">
+          {order.customer.name} · {order.customer.email}
+            {order.payment && <> · {order.payment.gateway === 'mock' ? 'Pagamento simulado' : 'Pix via Juntos Se Faz'}</>}
+        </p>
+        {order.shipping && (
+          <p className="muted small">
+            Entrega em {order.shipping.city} - {order.shipping.state}
+          </p>
         )}
-        {(order.status === 'FAILED' || order.status === 'CANCELLED') && (
-          <button className="btn" onClick={retry} disabled={retrying}>
-            {retrying ? 'Processando...' : 'Tentar pagar novamente'}
-          </button>
-        )}
-        <Link className="btn btn-secondary" to="/">Continuar comprando</Link>
-      </div>
-    </section>
+
+        <div className="actions">
+          {order.status === 'PENDING_PAYMENT' && order.payment?.status === 'PENDING' && (
+            <button className="btn" onClick={continuePayment}>Continuar pagamento</button>
+          )}
+          {(order.status === 'FAILED' || order.status === 'CANCELLED') && (
+            <button className="btn" onClick={retry} disabled={retrying}>
+              {retrying ? 'Processando...' : 'Tentar pagar novamente'}
+            </button>
+          )}
+          <Link className="btn btn-secondary" to="/">Continuar comprando</Link>
+        </div>
+      </section>
+    </>
   );
 }

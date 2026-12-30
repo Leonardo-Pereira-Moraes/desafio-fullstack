@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
-import { useCart } from '../cart.jsx';
+import { MAX_QUANTITY, useCart } from '../cart.jsx';
 import { formatPrice } from '../format.js';
+
+const HERO_IMAGE = 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=1400';
 
 export default function Home() {
   const { add, items } = useCart();
   const [state, setState] = useState({ status: 'loading', products: [], error: '' });
-  const [justAdded, setJustAdded] = useState('');
+  const [notice, setNotice] = useState(null);
 
   const load = useCallback(() => {
     api
@@ -23,23 +25,43 @@ export default function Home() {
     load();
   }
 
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = setTimeout(() => setNotice(null), 2500);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
   const inCart = (id) => items.find((i) => i.product.id === id)?.quantity ?? 0;
 
   function handleAdd(product) {
+    if (inCart(product.id) >= MAX_QUANTITY) {
+      setNotice({ text: `Limite de ${MAX_QUANTITY} unidades de ${product.name}` });
+      return;
+    }
     add(product);
-    setJustAdded(`${product.name} adicionado ao carrinho`);
+    setNotice({ text: `${product.name} adicionado ao carrinho` });
   }
 
   return (
     <>
       <section className="hero">
-        <h1>Cafés especiais, direto do produtor.</h1>
-        <p>Torra fresca, grãos selecionados e entrega para todo o Brasil.</p>
+        <img className="hero-photo" src={HERO_IMAGE} alt="" />
+        <div className="hero-text">
+          <h1>Cafés especiais, direto do produtor.</h1>
+          <p>Torra fresca, grãos selecionados e entrega grátis para todo o Brasil.</p>
+          <a className="btn" href="#produtos">
+            Ver cafés
+          </a>
+        </div>
       </section>
 
-      <p className="sr-only" role="status" aria-live="polite">
-        {justAdded}
-      </p>
+      <h2 id="produtos" className="section-title">
+        Nossos produtos
+      </h2>
+
+      <div className="toast-area" role="status" aria-live="polite">
+        {notice && <p className="toast">{notice.text}</p>}
+      </div>
 
       {state.status === 'loading' && <p className="muted" role="status">Carregando produtos...</p>}
 
@@ -53,12 +75,12 @@ export default function Home() {
       )}
 
       {state.status === 'ready' && (
-        <ul className="grid" aria-label="Produtos">
+        <ul className="grid" aria-labelledby="produtos">
           {state.products.map((p) => (
             <li key={p.id} className="card product">
               <img src={p.image} alt={p.name} loading="lazy" />
               <div className="product-body">
-                <h2>{p.name}</h2>
+                <h3>{p.name}</h3>
                 <p className="muted">{p.description}</p>
                 <div className="product-footer">
                   <strong className="price">{formatPrice(p.priceCents)}</strong>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
+import Steps from '../Steps.jsx';
 import { formatPrice } from '../format.js';
 
 // O Pix de teste não pode ser pago, então os botões fazem o papel do banco do cliente.
@@ -72,45 +73,48 @@ export default function Payment() {
   }
 
   return (
-    <section className="card gateway" aria-labelledby="pix-title">
-      <p className="tag">Ambiente de testes</p>
-      <h1 id="pix-title">Pague com Pix</h1>
-      <p className="total">
-        Valor <strong>{formatPrice(payment.amountCents)}</strong>
-      </p>
-
-      {payment.pixCode && (
-        <div className="pix">
-          <label className="field">
-            <span>Pix copia e cola</span>
-            <input readOnly value={payment.pixCode} onFocus={(e) => e.target.select()} />
-          </label>
-          <button type="button" className="btn btn-secondary btn-block" onClick={copyCode}>
-            Copiar código
-          </button>
-          <p className="small pix-message" role="status">{copyMessage}</p>
-        </div>
-      )}
-
-      {error && <div className="alert alert-error" role="alert">{error}</div>}
-
-      <div className="simulation">
-        <h2>Simular resultado</h2>
-        <p className="muted small">
-          Este código é fictício e não pode ser pago. Escolha o que a gateway deve responder.
+    <>
+      <Steps current={2} />
+      <section className="card gateway" aria-labelledby="pix-title">
+        <p className="tag">Ambiente de testes</p>
+        <h1 id="pix-title">Pague com Pix</h1>
+        <p className="total">
+          Valor <strong>{formatPrice(payment.amountCents)}</strong>
         </p>
-        <div className="stack">
-          <button className="btn btn-block" disabled={busy} onClick={() => decide('approve')}>
-            {busy ? 'Processando...' : 'Aprovar pagamento'}
-          </button>
-          <button className="btn btn-secondary btn-block" disabled={busy} onClick={() => decide('decline')}>
-            Recusar pagamento
-          </button>
-          <button className="btn btn-ghost btn-block" disabled={busy} onClick={() => decide('cancel')}>
-            Cancelar pagamento
-          </button>
+
+        {payment.pixCode && (
+          <div className="pix">
+            <label className="field">
+              <span>Pix copia e cola</span>
+              <input readOnly value={payment.pixCode} onFocus={(e) => e.target.select()} />
+            </label>
+            <button type="button" className="btn btn-secondary btn-block" onClick={copyCode}>
+              Copiar código
+            </button>
+            <p className="small pix-message" role="status">{copyMessage}</p>
+          </div>
+        )}
+
+        {error && <div className="alert alert-error" role="alert">{error}</div>}
+
+        <div className="simulation">
+          <h2>Simular resultado</h2>
+          <p className="muted small">
+            Este código é fictício e não pode ser pago. Escolha o que a gateway deve responder.
+          </p>
+          <div className="stack">
+            <button className="btn btn-block" disabled={busy} onClick={() => decide('approve')}>
+              {busy ? 'Processando...' : 'Aprovar pagamento'}
+            </button>
+            <button className="btn btn-secondary btn-block" disabled={busy} onClick={() => decide('decline')}>
+              Recusar pagamento
+            </button>
+            <button className="btn btn-ghost btn-block" disabled={busy} onClick={() => decide('cancel')}>
+              Cancelar pagamento
+            </button>
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </>
   );
 }
