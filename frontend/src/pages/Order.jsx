@@ -10,7 +10,6 @@ const STATUS = {
   CANCELLED: { title: 'Pagamento cancelado', tone: 'error', text: 'O pagamento foi cancelado. Seu pedido continua salvo e você pode pagar de novo.' },
 };
 
-// O gateway não respondeu: ninguém recusou o pagamento, ele nem chegou a começar.
 const GATEWAY_ERROR = {
   title: 'Pagamento não iniciado',
   tone: 'error',
@@ -38,7 +37,6 @@ export default function Order() {
     load();
   }, [load]);
 
-  // Enquanto o pedido aguarda pagamento, consulta o status a cada 3s.
   useEffect(() => {
     if (order?.status !== 'PENDING_PAYMENT') return undefined;
     timer.current = setInterval(load, 3000);

@@ -1,8 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 
-// SQLite nativo do Node: não exige compilar nada na instalação.
 class Database extends DatabaseSync {
-  /** Devolve uma função que executa `fn` por inteiro ou desfaz tudo se der erro. */
   transaction(fn) {
     return (...args) => {
       this.exec('BEGIN');

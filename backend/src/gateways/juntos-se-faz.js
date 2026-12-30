@@ -1,17 +1,7 @@
-/**
- * Adapter da gateway Juntos Se Faz (ambiente staging).
- * Documentação: https://www.juntosefaz.com.br/gateway/docs
- *
- * É o único arquivo que conhece os detalhes dessa API: URL, token, valor em reais
- * e nomes de status. O resto do projeto usa centavos e os nossos próprios status.
- *
- * O staging não guarda estado: aprovar, recusar ou cancelar funciona sempre, sem
- * verificar o que aconteceu antes. Quem garante as transições é o nosso banco.
- */
+// Documentação: https://www.juntosefaz.com.br/gateway/docs
 const DEFAULT_BASE_URL = 'https://www.juntosefaz.com.br/gateway/api/v1';
 const TIMEOUT_MS = 8000;
 
-// Status da gateway -> nosso status.
 const STATUS = {
   approved: 'APPROVED',
   declined: 'DECLINED',
@@ -43,7 +33,7 @@ export function createJuntosSeFazGateway({ gatewayApiKey, gatewayBaseUrl, fronte
       });
       data = await res.json().catch((err) => {
         if (err.name === 'TimeoutError') throw err;
-        return null; // resposta sem JSON válido: tratada logo abaixo
+        return null;
       });
     } catch (err) {
       const reason = err.name === 'TimeoutError' ? 'tempo de resposta esgotado' : 'falha de conexão';
@@ -57,7 +47,6 @@ export function createJuntosSeFazGateway({ gatewayApiKey, gatewayBaseUrl, fronte
   return {
     name: 'juntos-se-faz',
 
-    /** Cria a cobrança Pix. Não enviamos dados pessoais: a gateway pede só dados fictícios. */
     async createPayment({ paymentId, amountCents }) {
       const data = await post('/payments', {
         amount: amountCents / 100, // a gateway trabalha em reais
@@ -73,7 +62,6 @@ export function createJuntosSeFazGateway({ gatewayApiKey, gatewayBaseUrl, fronte
       };
     },
 
-    /** Simula o resultado (approve | decline | cancel) e devolve o nosso status. */
     async decidePayment(gatewayReference, decision) {
       const data = await post(`/payments/${encodeURIComponent(gatewayReference)}/${decision}`, {});
       const status = STATUS[data.status];

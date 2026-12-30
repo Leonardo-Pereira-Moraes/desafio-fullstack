@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { createJuntosSeFazGateway } from '../src/gateways/juntos-se-faz.js';
 
-// Servidor local que faz o papel da gateway: os testes não usam internet nem token real.
+// Servidor local no lugar da gateway: os testes não usam internet nem token.
 let server;
 let gateway;
 let requests;
@@ -87,7 +87,7 @@ test('resposta fora do formato esperado é recusada', async () => {
 });
 
 test('desiste quando a gateway demora demais', async () => {
-  respond = () => {}; // nunca responde
+  respond = () => {};
   await assert.rejects(newPayment(), /tempo de resposta esgotado/);
 });
 

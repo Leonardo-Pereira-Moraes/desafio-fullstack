@@ -31,14 +31,13 @@ export function createApp(config, { db = createDb(config.dbFile), gateway = crea
 
   app.use((_req, _res, next) => next(new HttpError(404, 'Rota não encontrada')));
 
-  // eslint-disable-next-line no-unused-vars
   app.use((err, _req, res, _next) => {
     if (err.type === 'entity.parse.failed') {
       return res.status(400).json({ error: 'JSON inválido' });
     }
     const status = err.status ?? 500;
     if (status >= 500) console.error(err);
-    // Só mensagens escritas por nós (HttpError) podem aparecer em erros 5xx.
+    // Erros inesperados não podem vazar detalhes internos para o cliente.
     const hideMessage = status >= 500 && !(err instanceof HttpError);
     res.status(status).json({
       error: hideMessage ? 'Erro interno do servidor' : err.message,

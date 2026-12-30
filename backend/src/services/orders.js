@@ -16,7 +16,6 @@ export function createOrderService(db) {
   const getLastPayment = db.prepare('SELECT * FROM payments WHERE order_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1');
 
   const create = db.transaction(({ customer, items }) => {
-    // Junta itens repetidos do mesmo produto.
     const merged = new Map();
     for (const item of items) {
       merged.set(item.productId, (merged.get(item.productId) ?? 0) + item.quantity);
@@ -28,7 +27,7 @@ export function createOrderService(db) {
       const product = getProduct.get(productId);
       if (!product) throw badRequest(`Produto inexistente: ${productId}`);
       if (quantity > 10) throw badRequest(`Máximo de 10 unidades de "${product.name}"`);
-      // O preço SEMPRE vem do banco, nunca do cliente.
+      // O preço vem do banco, nunca do cliente.
       total += product.price_cents * quantity;
       lines.push({ product, quantity });
     }

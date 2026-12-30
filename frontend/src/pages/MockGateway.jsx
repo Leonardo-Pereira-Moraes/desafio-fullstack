@@ -3,12 +3,6 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { formatPrice } from '../format.js';
 
-/**
- * TELA DO GATEWAY SIMULADO.
- * Imita o checkout hospedado de um provedor de pagamento. Nenhum dado de cartão
- * é coletado: os botões apenas simulam a decisão e o backend recebe o resultado
- * por webhook assinado.
- */
 export default function MockGateway() {
   const { paymentId } = useParams();
   const navigate = useNavigate();

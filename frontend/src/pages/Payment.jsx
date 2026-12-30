@@ -3,11 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { formatPrice } from '../format.js';
 
-/**
- * Pagamento por Pix na gateway Juntos Se Faz (ambiente de testes).
- * O código não pode ser pago de verdade, então os botões fazem o papel do banco
- * do cliente: nosso backend pede o resultado à gateway e só depois muda o pedido.
- */
+// O Pix de teste não pode ser pago, então os botões fazem o papel do banco do cliente.
 export default function Payment() {
   const { paymentId } = useParams();
   const navigate = useNavigate();
@@ -45,7 +41,7 @@ export default function Payment() {
       const updated = await api.sandboxDecision(paymentId, decision);
       navigate(`/pedido/${updated.orderId}`);
     } catch (e) {
-      // 409: o pagamento já foi finalizado (em outra aba, por exemplo). Mostra o estado atual.
+      // 409: o pagamento já foi finalizado, talvez em outra aba.
       if (e.status === 409) await load();
       else setError(e.message);
       setBusy(false);

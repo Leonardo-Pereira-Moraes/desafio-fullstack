@@ -3,7 +3,6 @@ import { conflict, notFound, badRequest, badGateway } from '../errors.js';
 import { webhookSchema, parse } from '../validation.js';
 import { verify, sign } from '../gateways/signature.js';
 
-// Mapa: status do pagamento -> novo status do pedido.
 const ORDER_STATUS_BY_PAYMENT = {
   APPROVED: 'PAID',
   DECLINED: 'FAILED',
@@ -26,7 +25,7 @@ export function createPaymentService({ db, gateway, config }) {
   const finishPayment = db.prepare(
     "UPDATE payments SET status = ?, updated_at = datetime('now') WHERE id = ? AND status = 'PENDING'",
   );
-  // Libera a chave de idempotência para que o cliente possa tentar de novo com ela.
+  // Limpa a chave para o cliente poder tentar de novo com ela.
   const setPaymentError = db.prepare(
     "UPDATE payments SET status = 'ERROR', idempotency_key = NULL, updated_at = datetime('now') WHERE id = ? AND status = 'PENDING'",
   );
@@ -42,17 +41,14 @@ export function createPaymentService({ db, gateway, config }) {
     pixCode: payment.status === 'PENDING' ? payment.pix_code : null,
   });
 
-  /** O gateway não criou o pagamento: registra o erro e libera nova tentativa. */
   const registerGatewayError = db.transaction((paymentId, orderId) => {
     if (setPaymentError.run(paymentId).changes > 0) setOrderStatus.run('FAILED', orderId);
   });
 
-  /** Cria (ou reaproveita) um pagamento para o pedido. */
   async function start(orderId, idempotencyKey) {
     const order = getOrder.get(orderId);
     if (!order) throw notFound('Pedido');
 
-    // Idempotência: mesma chave devolve o mesmo pagamento, sem duplicar cobrança.
     if (idempotencyKey) {
       const existing = getByKey.get(idempotencyKey);
       if (existing) {
@@ -77,7 +73,6 @@ export function createPaymentService({ db, gateway, config }) {
       amount: order.total_cents,
       key: idempotencyKey ?? null,
     });
-    // Nova tentativa depois de falha/cancelamento volta o pedido para "aguardando".
     setOrderStatus.run('PENDING_PAYMENT', orderId);
 
     let result;
@@ -104,18 +99,14 @@ export function createPaymentService({ db, gateway, config }) {
     return view(payment, payment.status === 'PENDING' ? payment.checkout_url : null);
   }
 
-  /** Grava o resultado. Só muda quem ainda está PENDING, então o primeiro resultado vence. */
+  // finishPayment só altera quem está PENDING: se chegarem dois resultados, vale o primeiro.
   const settle = db.transaction((payment, status) => {
     if (finishPayment.run(status, payment.id).changes === 0) return false;
     setOrderStatus.run(ORDER_STATUS_BY_PAYMENT[status], payment.order_id);
     return true;
   });
 
-  /**
-   * Ambiente de testes: pede à gateway para aprovar, recusar ou cancelar.
-   * O staging aceita qualquer pedido, então a transição é validada aqui, antes e
-   * depois da chamada (outra requisição pode ter finalizado o pagamento no meio).
-   */
+  // O staging aceita aprovar até um pagamento cancelado, por isso a validação fica aqui.
   async function decide(paymentId, decision) {
     const payment = getPayment.get(paymentId);
     if (!payment) throw notFound('Pagamento');
@@ -127,7 +118,6 @@ export function createPaymentService({ db, gateway, config }) {
     try {
       status = await gateway.decidePayment(payment.gateway_reference, decision);
     } catch (err) {
-      // O pagamento continua PENDING: sem resposta da gateway, nada é aprovado.
       console.error(`Falha no gateway ao finalizar o pagamento ${paymentId}:`, err.message);
       throw badGateway('Não foi possível falar com a gateway agora. Tente novamente.');
     }
@@ -135,11 +125,6 @@ export function createPaymentService({ db, gateway, config }) {
     return get(paymentId);
   }
 
-  /**
-   * Processa um webhook. Precisa do corpo BRUTO para validar a assinatura.
-   * Regras: assinatura válida, evento processado uma única vez, valor conferido
-   * e transição permitida somente a partir de PENDING.
-   */
   const applyEvent = db.transaction((event) => {
     if (markEvent.run(event.event_id).changes === 0) return { duplicate: true };
 
@@ -148,7 +133,7 @@ export function createPaymentService({ db, gateway, config }) {
     if (payment.amount_cents !== event.amount_cents) {
       throw badRequest('Valor do evento não confere com o pagamento');
     }
-    if (payment.status !== 'PENDING') return { ignored: true }; // já finalizado: não reabre.
+    if (payment.status !== 'PENDING') return { ignored: true };
 
     finishPayment.run(event.status, payment.id);
     setOrderStatus.run(ORDER_STATUS_BY_PAYMENT[event.status], payment.order_id);
@@ -170,7 +155,7 @@ export function createPaymentService({ db, gateway, config }) {
     return applyEvent(parse(webhookSchema, json));
   }
 
-  /** Usado apenas pelo gateway MOCK para simular a notificação do provedor. */
+  // Só na simulação local: faz o papel da gateway avisando o resultado.
   function emitMockEvent(paymentId, decision) {
     const payment = getPayment.get(paymentId);
     if (!payment) throw notFound('Pagamento');

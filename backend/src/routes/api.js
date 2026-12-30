@@ -2,7 +2,6 @@ import { Router } from 'express';
 import { parse, createOrderSchema, decisionSchema } from '../validation.js';
 import { notFound } from '../errors.js';
 
-// Envolve handlers async para que erros cheguem ao middleware de erro.
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 export function createApiRouter({ db, orders, payments, config }) {
@@ -50,7 +49,6 @@ export function createApiRouter({ db, orders, payments, config }) {
     res.status(200).json({ received: true, ...result });
   });
 
-  // Rotas do gateway SIMULADO: só existem quando PAYMENT_GATEWAY=mock.
   if (config.paymentGateway === 'mock') {
     router.get('/mock-gateway/payments/:id', (req, res) => res.json(payments.get(req.params.id)));
     router.post('/mock-gateway/payments/:id/decision', (req, res) => {
@@ -60,8 +58,7 @@ export function createApiRouter({ db, orders, payments, config }) {
     });
   }
 
-  // Só existe com gateway de TESTES que permite simular o resultado (Juntos Se Faz staging).
-  // Uma gateway de produção não teria decidePayment: lá quem decide é o banco do cliente.
+  // Só em gateway de testes. Em produção, quem confirma o Pix é o banco do cliente.
   if (payments.canDecide) {
     router.post(
       '/sandbox/payments/:id/decision',

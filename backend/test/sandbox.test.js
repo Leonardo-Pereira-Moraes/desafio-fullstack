@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 
-// Gateway falsa com a mesma interface do adapter Juntos Se Faz.
 const STATUS = { approve: 'APPROVED', decline: 'DECLINED', cancel: 'CANCELLED' };
 let decidePayment;
 const gateway = {
@@ -72,7 +71,7 @@ test('pagamento cancelado não pode ser aprovado depois', async () => {
     return 'APPROVED';
   };
   assert.equal((await decide(payment.id, 'approve')).status, 409);
-  assert.equal(called, false); // nem chega a chamar a gateway
+  assert.equal(called, false);
   assert.equal((await getOrder(payment.orderId)).status, 'CANCELLED');
 });
 
@@ -85,7 +84,7 @@ test('com duas decisões ao mesmo tempo, só a primeira vale', async () => {
 });
 
 test('gateway fora do ar mantém o pagamento pendente', async (t) => {
-  t.mock.method(console, 'error', () => {}); // a falha é proposital
+  t.mock.method(console, 'error', () => {});
   const payment = await newPayment();
   decidePayment = async () => {
     throw new Error('timeout');

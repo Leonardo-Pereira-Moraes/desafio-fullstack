@@ -23,9 +23,7 @@ export default function Checkout() {
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState('');
 
-  // Última tentativa de envio: { signature, orderId, key }.
-  // Se nada mudou, tentar de novo reaproveita o pedido e a chave de idempotência.
-  // Se o carrinho ou os dados mudaram, é outra compra: cria um novo pedido.
+  // Tentar de novo reaproveita o pedido, a não ser que o carrinho ou os dados tenham mudado.
   const attemptRef = useRef(null);
 
   const update = (field) => (e) => {
@@ -56,7 +54,7 @@ export default function Checkout() {
       clear();
       const target = new URL(payment.checkoutUrl, window.location.origin);
       if (target.origin === window.location.origin) navigate(target.pathname);
-      else window.location.assign(target.href); // gateway real: checkout hospedado externo
+      else window.location.assign(target.href);
     } catch (err) {
       if (err instanceof ApiError && err.details.length > 0) {
         const fieldErrors = {};
