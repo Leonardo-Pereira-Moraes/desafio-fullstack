@@ -2,7 +2,7 @@
 
 Projeto do desafio técnico **Desenvolvedor Full Stack Júnior**. É uma pequena loja virtual com fluxo completo de compra: o usuário escolhe produtos, preenche os dados, inicia um pagamento e acompanha o status do pedido.
 
-> **Aviso importante sobre o pagamento:** o gateway usado é uma **simulação (mock)** feita por mim, não um sandbox real. Veja a seção [Pagamentos](#pagamentos) para o motivo e para o ponto de extensão que permite trocar por um gateway real.
+> **Sobre o pagamento:** a loja usa o Pix da gateway **Juntos Se Faz em staging** (ambiente de testes, sem dinheiro real). Sem token, ela roda com uma **simulação local identificada**. Veja [Pagamentos](#pagamentos).
 
 ## Tecnologias e arquitetura
 
@@ -13,6 +13,7 @@ Projeto do desafio técnico **Desenvolvedor Full Stack Júnior**. É uma pequena
 | Banco | SQLite nativo do Node (`node:sqlite`), arquivo local criado automaticamente |
 | Documentação | OpenAPI 3 + Swagger UI em `/docs` |
 | Testes | `node:test` (runner nativo do Node) |
+| CI | GitHub Actions: testes do backend, lint e build do frontend |
 
 ```
 frontend/            SPA React (páginas, carrinho, cliente da API)
@@ -27,7 +28,7 @@ backend/
   test/              testes de integração da API
 ```
 
-Separação de responsabilidades: as **rotas** só validam entrada e chamam **serviços**; os serviços contêm as regras; o **gateway** é uma interface isolada (`createPayment`) que pode ser trocada sem alterar o resto.
+Separação de responsabilidades: as **rotas** só validam entrada e chamam **serviços**; os serviços contêm as regras; cada **gateway** é um adapter isolado, então URL, token e formatos da Juntos Se Faz ficam em um único arquivo (`gateways/juntos-se-faz.js`).
 
 ## Como executar
 
@@ -42,7 +43,9 @@ npm install
 npm start                 # http://localhost:3001  |  docs em http://localhost:3001/docs
 ```
 
-O banco SQLite (`backend/data/loja.db`) e os produtos de exemplo são criados automaticamente na primeira execução. Não há migrations manuais nem banco externo para configurar.
+O banco SQLite (`backend/data/loja.db`) e os produtos de exemplo são criados automaticamente na primeira execução. Não há migrations manuais nem banco externo para configurar. Para começar do zero, pare a API e apague a pasta `backend/data`.
+
+O `.env.example` já vem com `PAYMENT_GATEWAY=mock`, então o projeto roda sem token. Para usar a gateway, veja [Usar a Juntos Se Faz](#usar-a-juntos-se-faz).
 
 ### Frontend
 
@@ -61,7 +64,13 @@ cd backend
 npm test
 ```
 
-Cobrem: cálculo de total no servidor, validação, fluxo completo (pedido → pagamento → webhook → pago), pagamento recusado e nova tentativa, cancelamento, idempotência, assinatura inválida, valor divergente, webhook duplicado, falha do gateway, configuração sem segredo e tentativa de reabrir pagamento já finalizado.
+São 25 testes, que não usam internet nem token (a gateway é substituída por uma falsa). Cobrem:
+
+- pedido: total calculado no servidor e validação dos dados;
+- pagamento: aprovação, recusa, cancelamento, nova tentativa, idempotência e duas decisões simultâneas;
+- gateway: conversão de valores e status, token inválido, limite de requisições, demora e resposta inesperada;
+- webhook: assinatura inválida, valor divergente e evento repetido;
+- configuração: a API não inicia sem os segredos obrigatórios.
 
 ## Variáveis de ambiente (`backend/.env.example`)
 
@@ -71,43 +80,62 @@ Cobrem: cálculo de total no servidor, validação, fluxo completo (pedido → p
 | `DB_FILE` | Caminho do arquivo SQLite |
 | `FRONTEND_URL` | Origem permitida no CORS e base da URL do checkout simulado |
 | `PUBLIC_API_URL` | URL pública da API |
-| `PAYMENT_GATEWAY` | `mock` (padrão). Ponto de extensão para um gateway real |
+| `PAYMENT_GATEWAY` | `mock` (padrão, simulação local) ou `juntos-se-faz` (staging) |
 | `WEBHOOK_SECRET` | **Obrigatória.** Segredo HMAC usado para assinar e verificar webhooks. A API não inicia sem ela e recusa o valor de exemplo com `NODE_ENV=production` |
-| `GATEWAY_API_KEY`, `GATEWAY_BASE_URL` | Reservadas para um gateway real; ficam apenas no backend |
+| `GATEWAY_API_KEY` | Token de staging da Juntos Se Faz. Obrigatório com `PAYMENT_GATEWAY=juntos-se-faz`; usado só no backend |
+| `GATEWAY_BASE_URL` | Endereço da API da Juntos Se Faz |
 
 Nenhum segredo vai para o navegador nem para o repositório (`.env` está no `.gitignore`).
 
 ## Fluxo da aplicação
 
 1. **Loja:** lista os produtos (`GET /api/products`) e monta o carrinho (guardado no `localStorage`).
-2. **Checkout:** formulário com validação no cliente e no servidor. Cria o pedido (`POST /api/orders`). O **preço e o total são sempre calculados no servidor** com base no banco, nunca no que o cliente envia.
-3. **Pagamento:** `POST /api/orders/:id/payments` cria o pagamento e devolve a URL de checkout do gateway.
-4. **Checkout do gateway (simulado):** o usuário escolhe aprovar, recusar ou cancelar.
-5. **Webhook:** o resultado chega ao backend por `POST /api/webhooks/payments`, assinado com HMAC-SHA256.
-6. **Status do pedido:** a página `/pedido/:id` mostra aguardando, aprovado, recusado ou cancelado, atualizando sozinha enquanto estiver aguardando. Pedidos recusados ou cancelados podem tentar pagar de novo.
+2. **Checkout:** valida o formulário no cliente e no servidor e cria o pedido (`POST /api/orders`). O **total é sempre calculado no servidor**, com os preços do banco.
+3. **Pagamento:** `POST /api/orders/:id/payments` faz o backend criar o Pix na gateway e guardar o código.
+4. **Tela do Pix:** a página `/pagamento/:id` mostra o código copia e cola. Como ele não pode ser pago, três botões simulam o resultado: aprovar, recusar ou cancelar.
+5. **Resultado:** o backend pede o resultado à gateway e só depois atualiza o pagamento e o pedido, na mesma transação.
+6. **Status do pedido:** a página `/pedido/:id` mostra o estado atual e permite tentar de novo após recusa, cancelamento ou falha.
 
 ### Estados
 
-- Pedido: `PENDING_PAYMENT` → `PAID` | `FAILED` | `CANCELLED` (e de `FAILED`/`CANCELLED` volta para `PENDING_PAYMENT` em uma nova tentativa).
-- Pagamento: `PENDING` → `APPROVED` | `DECLINED` | `CANCELLED` | `ERROR` (o gateway não respondeu ao criar o pagamento; o pedido vai para `FAILED` e aceita nova tentativa). Um pagamento finalizado **nunca é reaberto**.
+- Pedido: `PENDING_PAYMENT` → `PAID` | `FAILED` | `CANCELLED` (`FAILED` e `CANCELLED` voltam para `PENDING_PAYMENT` em uma nova tentativa).
+- Pagamento: `PENDING` → `APPROVED` | `DECLINED` | `CANCELLED` | `ERROR` (a gateway falhou ao criar o pagamento). Um pagamento finalizado **nunca é reaberto**: a nova tentativa cria outro.
 
 ## Pagamentos
 
-**Gateway escolhido: simulação (mock) identificada.** Eu não tinha credenciais de sandbox da JuntosSeFaz nem da Pagsmile durante o desenvolvimento. Conforme o enunciado, implementei uma simulação claramente identificada: a tela `/mock-gateway/:paymentId` exibe o aviso "Ambiente de simulação", **não coleta dados de cartão** e **não faz nenhuma cobrança**.
+**Gateway escolhida: Juntos Se Faz, ambiente staging** ([documentação](https://www.juntosefaz.com.br/gateway/docs)).
 
-Mesmo sendo simulado, o fluxo segue as mesmas regras de segurança de um gateway real:
+O navegador nunca fala com a gateway: ele chama a nossa API, e só ela tem o token.
 
-- A criação do pagamento acontece **no backend**; nenhuma credencial vai para o navegador.
-- O resultado só altera o pedido via **webhook com assinatura HMAC-SHA256** do corpo bruto, comparada com `timingSafeEqual`.
-- **Idempotência de webhook:** cada `event_id` é processado uma única vez (tabela `webhook_events`).
-- O **valor** do evento precisa bater com o valor do pagamento.
-- Só transita de `PENDING` para um estado final; eventos tardios ou repetidos são ignorados.
-- **Idempotência na criação:** o header `Idempotency-Key` devolve o mesmo pagamento em vez de criar outro.
-- Não existem dois pagamentos em andamento para o mesmo pedido, e um pedido pago não aceita novo pagamento.
+| Etapa | Chamada na gateway |
+| --- | --- |
+| Criar o Pix | `POST /payments` |
+| Simular o resultado | `POST /payments/:id/approve`, `/decline` ou `/cancel` |
 
-**Para integrar um gateway real:** criar um adapter em `backend/src/gateways/` com o método `createPayment({ paymentId, orderId, amountCents, customer })` retornando `{ gatewayReference, checkoutUrl }`, registrá-lo em `gateways/index.js` e configurar `PAYMENT_GATEWAY`, `GATEWAY_API_KEY` e `GATEWAY_BASE_URL`. O webhook do provedor deve ser mapeado para o formato de `POST /api/webhooks/payments`. Nenhum outro arquivo precisa mudar.
+### O staging não guarda estado
 
-Custos: nenhum. Não houve cobrança de nenhum provedor.
+Segundo a documentação, a consulta `GET /payments/:id` só devolve o ID informado, e as ações não verificam o estado anterior: daria para aprovar um pagamento já cancelado. Por isso, **o banco da aplicação é a fonte da verdade**:
+
+- só um pagamento `PENDING` pode mudar de estado; se chegarem dois resultados juntos, vale o primeiro e o outro recebe 409;
+- se a gateway não responder, o pagamento continua pendente e nada é aprovado;
+- um pedido pago não aceita novo pagamento, e um pedido pendente não aceita dois ao mesmo tempo;
+- o header `Idempotency-Key` devolve o mesmo pagamento em vez de criar outro.
+
+A rota `/api/sandbox/payments/:id/decision` faz o papel do banco do cliente e só existe com a gateway de testes. Em produção ela não existiria: a confirmação viria da própria gateway.
+
+### Usar a Juntos Se Faz
+
+1. Crie uma conta em <https://www.juntosefaz.com.br/gateway/conta?tab=cadastro> e ative o acesso.
+2. No `backend/.env`, defina `PAYMENT_GATEWAY=juntos-se-faz` e coloque o token em `GATEWAY_API_KEY`.
+3. Reinicie a API. Ela deve mostrar `(gateway: juntos-se-faz)`.
+
+**Custo:** a ativação do acesso de staging cobra um pagamento único de R$ 8,90 via Pix.
+
+### Simulação local (mock)
+
+Com `PAYMENT_GATEWAY=mock`, a loja usa uma simulação própria, identificada na tela como "Ambiente de simulação". Ela existe para que qualquer pessoa rode o projeto sem conta, token ou custo.
+
+Nela, o resultado passa pelo mesmo código que atende `POST /api/webhooks/payments`: assinatura HMAC-SHA256 do corpo bruto, conferência do valor e descarte de eventos repetidos. A integração com a Juntos Se Faz não usa webhook, porque não encontrei na documentação o formato das notificações nem a forma de validar a assinatura.
 
 ## Documentação da API
 
@@ -122,7 +150,8 @@ Principais endpoints:
 | GET | `/api/orders/:id` | Consulta pedido e último pagamento |
 | POST | `/api/orders/:id/payments` | Inicia pagamento (aceita `Idempotency-Key`) |
 | GET | `/api/payments/:id` | Consulta pagamento |
-| POST | `/api/webhooks/payments` | Recebe eventos do gateway (assinado) |
+| POST | `/api/sandbox/payments/:id/decision` | Simula o resultado na gateway (só com `juntos-se-faz`) |
+| POST | `/api/webhooks/payments` | Recebe eventos assinados (usado pela simulação) |
 
 Exemplo:
 
@@ -144,6 +173,20 @@ curl -X POST http://localhost:3001/api/orders \
 }
 ```
 
+Iniciar o pagamento (`POST /api/orders/:id/payments`) devolve:
+
+```json
+{
+  "id": "93e6…",
+  "orderId": "6f1c…",
+  "status": "PENDING",
+  "gateway": "juntos-se-faz",
+  "amountCents": 8580,
+  "checkoutUrl": "http://localhost:5173/pagamento/93e6…",
+  "pixCode": "SIMULATED_PIX_NOT_PAYABLE_payments_…"
+}
+```
+
 Erros seguem o formato `{ "error": "mensagem", "details": [{ "field": "...", "message": "..." }] }` com códigos 400 (validação), 401 (assinatura), 404, 409 (conflito de estado), 500 e 502 (falha no gateway).
 
 ## Segurança e decisões
@@ -151,20 +194,48 @@ Erros seguem o formato `{ "error": "mensagem", "details": [{ "field": "...", "me
 - Validação de entrada com Zod, limite de tamanho de corpo, rate limit, Helmet e CORS restrito.
 - O e-mail é mascarado ao consultar um pedido (o identificador do pedido é um UUID aleatório).
 - Valores monetários em centavos (inteiros), sem ponto flutuante.
-- Foi mantido o escopo pequeno de propósito: sem autenticação de usuários, sem Docker e sem deploy. Seriam os próximos passos.
+- Nenhum dado do cliente é enviado à gateway: só o valor e o ID do pagamento.
+- SQLite para o projeto rodar sem instalar nada. Com mais acessos simultâneos, o próximo passo seria PostgreSQL.
+- Escopo pequeno de propósito: sem login, sem Docker e sem deploy.
 
 ## Uso de inteligência artificial
 
-**Ferramenta:** Claude (Anthropic), usado como assistente de programação em conversa, em todas as etapas do projeto.
+**Ferramenta:** Claude (Anthropic), em conversa, em todas as etapas do projeto.
 
 **Onde foi usado:**
-- Planejamento do escopo e da arquitetura (separação rotas/serviços/gateway, estados de pedido e pagamento).
-- Escrita do backend (API, schema SQLite, serviço de pedidos e de pagamentos, webhook assinado, OpenAPI), do frontend (páginas, carrinho, formulário, CSS) e dos testes automatizados.
-- Escrita deste README.
+- Planejamento do escopo, da arquitetura e dos estados de pedido e pagamento.
+- Escrita da maior parte do código do backend, do frontend e dos testes, e deste README.
+- Revisão do código, que encontrou erros corrigidos depois (checkout com total antigo, pedido travado quando a gateway falhava e segredo padrão no código).
 
-**Como foi validado:** os testes automatizados do backend passam (`npm test`); o frontend compila (`npm run build`); o fluxo completo (loja → carrinho → validação → pagamento recusado → nova tentativa → aprovado) foi executado de ponta a ponta em navegador real (Chrome headless) durante o desenvolvimento.
+**Como foi validado:** testei cada mudança na minha máquina antes de commitar. Rodei os testes automatizados e fiz no navegador, com a gateway real de staging, uma compra recusada, uma cancelada e uma aprovada. O GitHub Actions repete os testes, o lint e o build a cada pull request.
 
-**Revisão pelo candidato:** _(Leonardo: complete esta parte com o que você mesmo leu, executou e entendeu. Seja específico e verdadeiro, pois isso pode ser perguntado em entrevista.)_
+### Minha participação
+
+Usei a IA para escrever código mais rápido. As decisões, os testes e a responsabilidade pelo que foi entregue são meus.
+
+**Decisões que tomei**
+
+| Decisão | Motivo |
+| --- | --- |
+| Integrar a gateway real, mesmo pagando a ativação | Uma simulação sozinha não mostraria a integração funcionando de verdade |
+| Manter SQLite em vez de PostgreSQL com Docker | O Docker não roda na minha máquina hoje, e eu não quis entregar algo que não pude testar |
+| Commits pequenos, uma branch por etapa | Cada mudança pode ser entendida, testada e revertida sozinha |
+
+**Problemas que encontrei testando**
+
+| Problema | Resultado |
+| --- | --- |
+| O projeto não instalava no Windows com Node 26, porque o `better-sqlite3` precisava ser compilado | Troca pelo SQLite nativo do Node: a instalação não depende mais de compilador |
+| Com a API desligada, a loja mostrava só "Erro inesperado" | Alterei o `api.js` para explicar o que aconteceu e orientar a tentar de novo |
+| A página do pedido mostrava o status técnico, em inglês | Alterei o `Order.jsx` para mostrar a forma de pagamento em português |
+
+**Como testei a gateway**
+
+Primeiro chamei a API pelo terminal, sem a interface, para confirmar a criação do Pix e a aprovação. Depois repeti pelo navegador, no mesmo pedido: recusei, tentei de novo, cancelei, tentei de novo e aprovei. Só fiz o commit depois de ver funcionando.
+
+**O que considero mais importante no projeto**
+
+O banco guardar o status do pagamento. Se alguém cancelar o pedido 111 e depois mandar aprovar, a gateway de testes aceita, porque não lembra do cancelamento. Sem esse status salvo, a loja entregaria um pedido que já tinha sido cancelado.
 
 ## Links hospedados
 
