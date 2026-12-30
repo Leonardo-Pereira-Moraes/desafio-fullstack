@@ -17,6 +17,21 @@ const GATEWAY_ERROR = {
   text: 'Não conseguimos falar com o gateway de pagamento. Nada foi cobrado e você pode tentar novamente.',
 };
 
+const ICON_PATHS = {
+  ok: 'M14 25l7 7 14-15',
+  error: 'M16 16l16 16M32 16L16 32',
+  warn: 'M24 13v12l8 5',
+};
+
+function ResultIcon({ tone }) {
+  return (
+    <svg className={`result-icon result-${tone}`} viewBox="0 0 48 48" aria-hidden="true">
+      <circle cx="24" cy="24" r="22" />
+      <path d={ICON_PATHS[tone]} />
+    </svg>
+  );
+}
+
 export default function Order() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -80,12 +95,14 @@ export default function Order() {
   return (
     <>
       <Steps current={2} done={order.status === 'PAID'} />
-      <section className="card" aria-labelledby="order-title">
-        <p className={`status status-${info.tone}`} role="status" aria-live="polite">
-          {info.title}
-        </p>
-        <h1 id="order-title">Pedido #{order.id.slice(0, 8)}</h1>
-        <p className="muted">{info.text}</p>
+      <section className="card order" aria-labelledby="order-title">
+        <div className="result" role="status" aria-live="polite">
+          <ResultIcon tone={info.tone} />
+          <h1 id="order-title">{info.title}</h1>
+          <p className="muted">{info.text}</p>
+        </div>
+
+        <h2>Pedido #{order.id.slice(0, 8)}</h2>
 
         {error && <div className="alert alert-error" role="alert">{error}</div>}
 

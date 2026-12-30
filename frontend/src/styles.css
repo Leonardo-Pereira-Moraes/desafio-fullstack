@@ -123,10 +123,16 @@ ul { list-style: none; margin: 0; padding: 0; }
 .alert-error { background: #fbe9e7; color: var(--error); border: 1px solid #f0c4bf; }
 .alert p { margin-bottom: 0.5rem; }
 
-.status { display: inline-block; padding: 0.25rem 0.7rem; border-radius: 999px; font-weight: 700; font-size: 0.85rem; margin-bottom: 0.75rem; }
-.status-ok { background: #def2e3; color: var(--ok); }
-.status-warn { background: #fdf0d0; color: var(--warn); }
-.status-error { background: #fbe9e7; color: var(--error); }
+.order { max-width: 640px; margin-inline: auto; }
+.result { text-align: center; padding: 0.5rem 0 1.25rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--line); }
+.result-icon { width: 76px; height: 76px; margin-bottom: 0.75rem; fill: none; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.result-icon circle { stroke: none; }
+.result-ok { stroke: var(--ok); }
+.result-ok circle { fill: #def2e3; }
+.result-warn { stroke: var(--warn); }
+.result-warn circle { fill: #fdf0d0; }
+.result-error { stroke: var(--error); }
+.result-error circle { fill: #fbe9e7; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.25rem; }
 .actions-center { justify-content: center; }
 
