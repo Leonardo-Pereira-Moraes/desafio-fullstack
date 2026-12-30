@@ -1,4 +1,5 @@
 const BASE = import.meta.env.VITE_API_URL ?? '';
+const OFFLINE = 'Não foi possível conectar ao servidor. Tente novamente.';
 
 export class ApiError extends Error {
   constructor(message, status, details) {
@@ -17,10 +18,10 @@ async function request(path, { method = 'GET', body, headers } = {}) {
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {
-    throw new ApiError('Não foi possível conectar ao servidor. Tente novamente.', 0);
+    throw new ApiError(OFFLINE, 0);
   }
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiError(data?.error ?? 'Erro inesperado', res.status, data?.details);
+  if (!res.ok) throw new ApiError(data?.error ?? OFFLINE, res.status, data?.details);
   return data;
 }
 
