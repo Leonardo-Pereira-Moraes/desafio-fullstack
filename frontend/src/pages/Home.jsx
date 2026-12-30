@@ -4,6 +4,8 @@ import { api } from '../api.js';
 import { MAX_QUANTITY, useCart } from '../cart.jsx';
 import { formatPrice } from '../format.js';
 
+const HERO_IMAGE = 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=1400';
+
 export default function Home() {
   const { add, items } = useCart();
   const [state, setState] = useState({ status: 'loading', products: [], error: '' });
@@ -43,9 +45,19 @@ export default function Home() {
   return (
     <>
       <section className="hero">
-        <h1>Cafés especiais, direto do produtor.</h1>
-        <p>Torra fresca, grãos selecionados e entrega para todo o Brasil.</p>
+        <img className="hero-photo" src={HERO_IMAGE} alt="" />
+        <div className="hero-text">
+          <h1>Cafés especiais, direto do produtor.</h1>
+          <p>Torra fresca, grãos selecionados e entrega grátis para todo o Brasil.</p>
+          <a className="btn" href="#produtos">
+            Ver cafés
+          </a>
+        </div>
       </section>
+
+      <h2 id="produtos" className="section-title">
+        Nossos produtos
+      </h2>
 
       <div className="toast-area" role="status" aria-live="polite">
         {notice && <p className="toast">{notice.text}</p>}
@@ -63,12 +75,12 @@ export default function Home() {
       )}
 
       {state.status === 'ready' && (
-        <ul className="grid" aria-label="Produtos">
+        <ul className="grid" aria-labelledby="produtos">
           {state.products.map((p) => (
             <li key={p.id} className="card product">
               <img src={p.image} alt={p.name} loading="lazy" />
               <div className="product-body">
-                <h2>{p.name}</h2>
+                <h3>{p.name}</h3>
                 <p className="muted">{p.description}</p>
                 <div className="product-footer">
                   <strong className="price">{formatPrice(p.priceCents)}</strong>
