@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../api.js';
+import Steps from '../Steps.jsx';
 import { useCart } from '../cart.jsx';
 import { formatPhone, formatPrice, formatZip } from '../format.js';
 
@@ -127,91 +128,94 @@ export default function Checkout() {
   }
 
   return (
-    <div className="checkout">
-      <section className="card" aria-labelledby="cart-title">
-        <h1 id="cart-title">Seu carrinho</h1>
-        <ul className="cart-list">
-          {items.map(({ product, quantity }) => (
-            <li key={product.id}>
-              <div>
-                <strong>{product.name}</strong>
-                <div className="muted">{formatPrice(product.priceCents)} cada</div>
-              </div>
-              <div className="qty">
-                <button type="button" className="btn-icon" aria-label={`Diminuir ${product.name}`} disabled={submitting} onClick={() => setQuantity(product.id, quantity - 1)}>
-                  −
-                </button>
-                <span aria-live="polite">{quantity}</span>
-                <button type="button" className="btn-icon" aria-label={`Aumentar ${product.name}`} disabled={submitting || quantity >= 10} onClick={() => setQuantity(product.id, quantity + 1)}>
-                  +
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
-        <p className="shipping">
-          Entrega <span>Grátis</span>
-        </p>
-        <p className="total">
-          Total <strong>{formatPrice(total)}</strong>
-        </p>
-      </section>
+    <>
+      <Steps current={1} />
+      <div className="checkout">
+        <section className="card cart-summary" aria-labelledby="cart-title">
+          <h1 id="cart-title">Seu carrinho</h1>
+          <ul className="cart-list">
+            {items.map(({ product, quantity }) => (
+              <li key={product.id}>
+                <div>
+                  <strong>{product.name}</strong>
+                  <div className="muted">{formatPrice(product.priceCents)} cada</div>
+                </div>
+                <div className="qty">
+                  <button type="button" className="btn-icon" aria-label={`Diminuir ${product.name}`} disabled={submitting} onClick={() => setQuantity(product.id, quantity - 1)}>
+                    −
+                  </button>
+                  <span aria-live="polite">{quantity}</span>
+                  <button type="button" className="btn-icon" aria-label={`Aumentar ${product.name}`} disabled={submitting || quantity >= 10} onClick={() => setQuantity(product.id, quantity + 1)}>
+                    +
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="shipping">
+            Entrega <span>Grátis</span>
+          </p>
+          <p className="total">
+            Total <strong>{formatPrice(total)}</strong>
+          </p>
+        </section>
 
-      <form className="card" onSubmit={onSubmit} noValidate aria-labelledby="form-title">
-        <h2 id="form-title">Seus dados</h2>
+        <form className="card" onSubmit={onSubmit} noValidate aria-labelledby="form-title">
+          <h2 id="form-title">Seus dados</h2>
 
-        <Field label="Nome completo" error={errors.name}>
-          <input {...input('name')} autoComplete="name" />
-        </Field>
-        <Field label="E-mail" error={errors.email}>
-          <input {...input('email')} type="email" autoComplete="email" />
-        </Field>
-        <Field label="Telefone (opcional)" error={errors.phone}>
-          <input {...input('phone')} inputMode="tel" autoComplete="tel" placeholder="(64) 99999-0000" />
-        </Field>
+          <Field label="Nome completo" error={errors.name}>
+            <input {...input('name')} autoComplete="name" />
+          </Field>
+          <Field label="E-mail" error={errors.email}>
+            <input {...input('email')} type="email" autoComplete="email" />
+          </Field>
+          <Field label="Telefone (opcional)" error={errors.phone}>
+            <input {...input('phone')} inputMode="tel" autoComplete="tel" placeholder="(64) 99999-0000" />
+          </Field>
 
-        <h2 className="form-section">Endereço de entrega</h2>
-        <div className="form-grid">
-          <Field label="CEP" error={errors.zip} wide>
-            <input {...input('zip')} inputMode="numeric" autoComplete="postal-code" placeholder="00000-000" />
-          </Field>
-          <Field label="Rua" error={errors.street} wide>
-            <input {...input('street')} autoComplete="address-line1" maxLength={120} />
-          </Field>
-          <Field label="Número" error={errors.number}>
-            <input {...input('number')} maxLength={10} />
-          </Field>
-          <Field label="Complemento" error={errors.complement}>
-            <input {...input('complement')} autoComplete="address-line2" maxLength={60} placeholder="Opcional" />
-          </Field>
-          <Field label="Bairro" error={errors.neighborhood} wide>
-            <input {...input('neighborhood')} autoComplete="address-level3" maxLength={80} />
-          </Field>
-          <Field label="Cidade" error={errors.city}>
-            <input {...input('city')} autoComplete="address-level2" maxLength={80} />
-          </Field>
-          <Field label="Estado" error={errors.state}>
-            <select {...input('state')} autoComplete="address-level1">
-              <option value="">Selecione</option>
-              {STATES.map((uf) => (
-                <option key={uf}>{uf}</option>
-              ))}
-            </select>
-          </Field>
-        </div>
-
-        {serverError && (
-          <div className="alert alert-error" role="alert">
-            {serverError}
+          <h2 className="form-section">Endereço de entrega</h2>
+          <div className="form-grid">
+            <Field label="CEP" error={errors.zip} wide>
+              <input {...input('zip')} inputMode="numeric" autoComplete="postal-code" placeholder="00000-000" />
+            </Field>
+            <Field label="Rua" error={errors.street} wide>
+              <input {...input('street')} autoComplete="address-line1" maxLength={120} />
+            </Field>
+            <Field label="Número" error={errors.number}>
+              <input {...input('number')} maxLength={10} />
+            </Field>
+            <Field label="Complemento" error={errors.complement}>
+              <input {...input('complement')} autoComplete="address-line2" maxLength={60} placeholder="Opcional" />
+            </Field>
+            <Field label="Bairro" error={errors.neighborhood} wide>
+              <input {...input('neighborhood')} autoComplete="address-level3" maxLength={80} />
+            </Field>
+            <Field label="Cidade" error={errors.city}>
+              <input {...input('city')} autoComplete="address-level2" maxLength={80} />
+            </Field>
+            <Field label="Estado" error={errors.state}>
+              <select {...input('state')} autoComplete="address-level1">
+                <option value="">Selecione</option>
+                {STATES.map((uf) => (
+                  <option key={uf}>{uf}</option>
+                ))}
+              </select>
+            </Field>
           </div>
-        )}
 
-        <button className="btn btn-block" type="submit" disabled={submitting}>
-          {submitting ? 'Processando...' : `Pagar ${formatPrice(total)}`}
-        </button>
-        <p className="muted small">Você será levado à tela de pagamento. É um ambiente de testes, nada é cobrado.</p>
-      </form>
-    </div>
+          {serverError && (
+            <div className="alert alert-error" role="alert">
+              {serverError}
+            </div>
+          )}
+
+          <button className="btn btn-block" type="submit" disabled={submitting}>
+            {submitting ? 'Processando...' : `Pagar ${formatPrice(total)}`}
+          </button>
+          <p className="muted small">Você será levado à tela de pagamento. É um ambiente de testes, nada é cobrado.</p>
+        </form>
+      </div>
+    </>
   );
 }
 

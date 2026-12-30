@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
+import Steps from '../Steps.jsx';
 import { formatPrice } from '../format.js';
 
 const STATUS = {
@@ -77,49 +78,52 @@ export default function Order() {
   const info = order.status === 'FAILED' && order.payment?.status === 'ERROR' ? GATEWAY_ERROR : STATUS[order.status];
 
   return (
-    <section className="card" aria-labelledby="order-title">
-      <p className={`status status-${info.tone}`} role="status" aria-live="polite">
-        {info.title}
-      </p>
-      <h1 id="order-title">Pedido #{order.id.slice(0, 8)}</h1>
-      <p className="muted">{info.text}</p>
-
-      {error && <div className="alert alert-error" role="alert">{error}</div>}
-
-      <ul className="cart-list">
-        {order.items.map((i) => (
-          <li key={i.productId}>
-            <span>
-              {i.quantity}× {i.name}
-            </span>
-            <span>{formatPrice(i.unitPriceCents * i.quantity)}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="total">
-        Total <strong>{formatPrice(order.totalCents)}</strong>
-      </p>
-      <p className="muted small">
-        {order.customer.name} · {order.customer.email}
-          {order.payment && <> · {order.payment.gateway === 'mock' ? 'Pagamento simulado' : 'Pix via Juntos Se Faz'}</>}
-      </p>
-      {order.shipping && (
-        <p className="muted small">
-          Entrega em {order.shipping.city} - {order.shipping.state}
+    <>
+      <Steps current={2} done={order.status === 'PAID'} />
+      <section className="card" aria-labelledby="order-title">
+        <p className={`status status-${info.tone}`} role="status" aria-live="polite">
+          {info.title}
         </p>
-      )}
+        <h1 id="order-title">Pedido #{order.id.slice(0, 8)}</h1>
+        <p className="muted">{info.text}</p>
 
-      <div className="actions">
-        {order.status === 'PENDING_PAYMENT' && order.payment?.status === 'PENDING' && (
-          <button className="btn" onClick={continuePayment}>Continuar pagamento</button>
+        {error && <div className="alert alert-error" role="alert">{error}</div>}
+
+        <ul className="cart-list">
+          {order.items.map((i) => (
+            <li key={i.productId}>
+              <span>
+                {i.quantity}× {i.name}
+              </span>
+              <span>{formatPrice(i.unitPriceCents * i.quantity)}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="total">
+          Total <strong>{formatPrice(order.totalCents)}</strong>
+        </p>
+        <p className="muted small">
+          {order.customer.name} · {order.customer.email}
+            {order.payment && <> · {order.payment.gateway === 'mock' ? 'Pagamento simulado' : 'Pix via Juntos Se Faz'}</>}
+        </p>
+        {order.shipping && (
+          <p className="muted small">
+            Entrega em {order.shipping.city} - {order.shipping.state}
+          </p>
         )}
-        {(order.status === 'FAILED' || order.status === 'CANCELLED') && (
-          <button className="btn" onClick={retry} disabled={retrying}>
-            {retrying ? 'Processando...' : 'Tentar pagar novamente'}
-          </button>
-        )}
-        <Link className="btn btn-secondary" to="/">Continuar comprando</Link>
-      </div>
-    </section>
+
+        <div className="actions">
+          {order.status === 'PENDING_PAYMENT' && order.payment?.status === 'PENDING' && (
+            <button className="btn" onClick={continuePayment}>Continuar pagamento</button>
+          )}
+          {(order.status === 'FAILED' || order.status === 'CANCELLED') && (
+            <button className="btn" onClick={retry} disabled={retrying}>
+              {retrying ? 'Processando...' : 'Tentar pagar novamente'}
+            </button>
+          )}
+          <Link className="btn btn-secondary" to="/">Continuar comprando</Link>
+        </div>
+      </section>
+    </>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
+import Steps from '../Steps.jsx';
 import { formatPrice } from '../format.js';
 
 export default function MockGateway() {
@@ -41,33 +42,36 @@ export default function MockGateway() {
   const pending = payment.status === 'PENDING';
 
   return (
-    <section className="card gateway" aria-labelledby="gw-title">
-      <p className="tag">Ambiente de simulação</p>
-      <h1 id="gw-title">Checkout do gateway (mock)</h1>
-      <p className="muted">Nenhuma cobrança real é feita. Escolha o resultado que deseja simular.</p>
-      <p className="total">
-        Valor <strong>{formatPrice(payment.amountCents)}</strong>
-      </p>
+    <>
+      <Steps current={2} />
+      <section className="card gateway" aria-labelledby="gw-title">
+        <p className="tag">Ambiente de simulação</p>
+        <h1 id="gw-title">Checkout do gateway (mock)</h1>
+        <p className="muted">Nenhuma cobrança real é feita. Escolha o resultado que deseja simular.</p>
+        <p className="total">
+          Valor <strong>{formatPrice(payment.amountCents)}</strong>
+        </p>
 
-      {error && <div className="alert alert-error" role="alert">{error}</div>}
+        {error && <div className="alert alert-error" role="alert">{error}</div>}
 
-      {pending ? (
-        <div className="stack">
-          <button className="btn btn-block" disabled={busy} onClick={() => decide('approve')}>
-            Simular pagamento aprovado
+        {pending ? (
+          <div className="stack">
+            <button className="btn btn-block" disabled={busy} onClick={() => decide('approve')}>
+              Simular pagamento aprovado
+            </button>
+            <button className="btn btn-secondary btn-block" disabled={busy} onClick={() => decide('decline')}>
+              Simular pagamento recusado
+            </button>
+            <button className="btn btn-ghost btn-block" disabled={busy} onClick={() => decide('cancel')}>
+              Cancelar pagamento
+            </button>
+          </div>
+        ) : (
+          <button className="btn btn-block" onClick={() => navigate(`/pedido/${payment.orderId}`)}>
+            Ver pedido
           </button>
-          <button className="btn btn-secondary btn-block" disabled={busy} onClick={() => decide('decline')}>
-            Simular pagamento recusado
-          </button>
-          <button className="btn btn-ghost btn-block" disabled={busy} onClick={() => decide('cancel')}>
-            Cancelar pagamento
-          </button>
-        </div>
-      ) : (
-        <button className="btn btn-block" onClick={() => navigate(`/pedido/${payment.orderId}`)}>
-          Ver pedido
-        </button>
-      )}
-    </section>
+        )}
+      </section>
+    </>
   );
 }
