@@ -9,8 +9,8 @@ Projeto do desafio técnico **Desenvolvedor Full Stack Júnior**. É uma pequena
 | Camada | Tecnologia |
 | --- | --- |
 | Frontend | React 19, Vite, React Router |
-| Backend | Node.js 20+, Express, Zod (validação), Helmet, CORS, rate limit |
-| Banco | SQLite (`better-sqlite3`), arquivo local criado automaticamente |
+| Backend | Node.js 22.13+, Express, Zod (validação), Helmet, CORS, rate limit |
+| Banco | SQLite nativo do Node (`node:sqlite`), arquivo local criado automaticamente |
 | Documentação | OpenAPI 3 + Swagger UI em `/docs` |
 | Testes | `node:test` (runner nativo do Node) |
 
@@ -31,13 +31,13 @@ Separação de responsabilidades: as **rotas** só validam entrada e chamam **se
 
 ## Como executar
 
-Requisitos: Node.js 20 ou superior.
+Requisitos: Node.js 22.13 ou superior.
 
 ### Backend
 
 ```bash
 cd backend
-cp .env.example .env      # ajuste se quiser
+cp .env.example .env      # necessário: a API não inicia sem WEBHOOK_SECRET
 npm install
 npm start                 # http://localhost:3001  |  docs em http://localhost:3001/docs
 ```
@@ -61,7 +61,7 @@ cd backend
 npm test
 ```
 
-Cobrem: cálculo de total no servidor, validação, fluxo completo (pedido → pagamento → webhook → pago), pagamento recusado e nova tentativa, cancelamento, idempotência, assinatura inválida, valor divergente, webhook duplicado e tentativa de reabrir pagamento já finalizado.
+Cobrem: cálculo de total no servidor, validação, fluxo completo (pedido → pagamento → webhook → pago), pagamento recusado e nova tentativa, cancelamento, idempotência, assinatura inválida, valor divergente, webhook duplicado, falha do gateway, configuração sem segredo e tentativa de reabrir pagamento já finalizado.
 
 ## Variáveis de ambiente (`backend/.env.example`)
 
@@ -72,7 +72,7 @@ Cobrem: cálculo de total no servidor, validação, fluxo completo (pedido → p
 | `FRONTEND_URL` | Origem permitida no CORS e base da URL do checkout simulado |
 | `PUBLIC_API_URL` | URL pública da API |
 | `PAYMENT_GATEWAY` | `mock` (padrão). Ponto de extensão para um gateway real |
-| `WEBHOOK_SECRET` | Segredo HMAC usado para assinar e verificar webhooks |
+| `WEBHOOK_SECRET` | **Obrigatória.** Segredo HMAC usado para assinar e verificar webhooks. A API não inicia sem ela e recusa o valor de exemplo com `NODE_ENV=production` |
 | `GATEWAY_API_KEY`, `GATEWAY_BASE_URL` | Reservadas para um gateway real; ficam apenas no backend |
 
 Nenhum segredo vai para o navegador nem para o repositório (`.env` está no `.gitignore`).
@@ -89,7 +89,7 @@ Nenhum segredo vai para o navegador nem para o repositório (`.env` está no `.g
 ### Estados
 
 - Pedido: `PENDING_PAYMENT` → `PAID` | `FAILED` | `CANCELLED` (e de `FAILED`/`CANCELLED` volta para `PENDING_PAYMENT` em uma nova tentativa).
-- Pagamento: `PENDING` → `APPROVED` | `DECLINED` | `CANCELLED`. Um pagamento finalizado **nunca é reaberto**.
+- Pagamento: `PENDING` → `APPROVED` | `DECLINED` | `CANCELLED` | `ERROR` (o gateway não respondeu ao criar o pagamento; o pedido vai para `FAILED` e aceita nova tentativa). Um pagamento finalizado **nunca é reaberto**.
 
 ## Pagamentos
 
@@ -144,7 +144,7 @@ curl -X POST http://localhost:3001/api/orders \
 }
 ```
 
-Erros seguem o formato `{ "error": "mensagem", "details": [{ "field": "...", "message": "..." }] }` com códigos 400 (validação), 401 (assinatura), 404, 409 (conflito de estado) e 500.
+Erros seguem o formato `{ "error": "mensagem", "details": [{ "field": "...", "message": "..." }] }` com códigos 400 (validação), 401 (assinatura), 404, 409 (conflito de estado), 500 e 502 (falha no gateway).
 
 ## Segurança e decisões
 
@@ -162,7 +162,7 @@ Erros seguem o formato `{ "error": "mensagem", "details": [{ "field": "...", "me
 - Escrita do backend (API, schema SQLite, serviço de pedidos e de pagamentos, webhook assinado, OpenAPI), do frontend (páginas, carrinho, formulário, CSS) e dos testes automatizados.
 - Escrita deste README.
 
-**Como foi validado:** os 10 testes de integração do backend passam (`npm test`); o frontend compila (`npm run build`); o fluxo completo (loja → carrinho → validação → pagamento recusado → nova tentativa → aprovado) foi executado de ponta a ponta em navegador real (Chrome headless) durante o desenvolvimento.
+**Como foi validado:** os testes automatizados do backend passam (`npm test`); o frontend compila (`npm run build`); o fluxo completo (loja → carrinho → validação → pagamento recusado → nova tentativa → aprovado) foi executado de ponta a ponta em navegador real (Chrome headless) durante o desenvolvimento.
 
 **Revisão pelo candidato:** _(Leonardo: complete esta parte com o que você mesmo leu, executou e entendeu. Seja específico e verdadeiro, pois isso pode ser perguntado em entrevista.)_
 
