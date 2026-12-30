@@ -10,18 +10,33 @@ export default function App() {
   const { count } = useCart();
   return (
     <>
+      <p className="promo">Entrega grátis para todo o Brasil</p>
       <header className="topbar">
-        <Link to="/" className="brand">
-          Grão Certo
-        </Link>
-        <nav aria-label="Principal">
-          <NavLink to="/checkout" className="cart-link">
-            Carrinho
-            <span className="badge" aria-label={`${count} itens no carrinho`}>
-              {count}
+        <div className="topbar-inner">
+          <Link to="/" className="brand">
+            <img src="/favicon.svg" alt="" />
+            <span>
+              Grão Certo
+              <small>Cafés especiais</small>
             </span>
-          </NavLink>
-        </nav>
+          </Link>
+          <nav aria-label="Principal">
+            <NavLink to="/" end className="nav-link">
+              Loja
+            </NavLink>
+            <NavLink to="/checkout" className="cart-link">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 4h2l2.4 11h10.2L20 7H6" />
+                <circle cx="9" cy="19.5" r="1.4" />
+                <circle cx="16.5" cy="19.5" r="1.4" />
+              </svg>
+              Carrinho
+              <span className="badge" aria-label={`${count} itens no carrinho`}>
+                {count}
+              </span>
+            </NavLink>
+          </nav>
+        </div>
       </header>
       <main className="container">
         <Routes>
