@@ -103,7 +103,7 @@ export default function Order() {
       </p>
       <p className="muted small">
         {order.customer.name} · {order.customer.email}
-        {order.payment && <> · pagamento via {order.payment.gateway} ({order.payment.status})</>}
+          {order.payment && <> · {order.payment.gateway === 'mock' ? 'Pagamento simulado' : 'Pix via Juntos Se Faz'}</>}
       </p>
 
       <div className="actions">
