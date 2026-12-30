@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { conflict, notFound, badRequest } from '../errors.js';
+import { conflict, notFound, badRequest, badGateway } from '../errors.js';
 import { webhookSchema, parse } from '../validation.js';
 import { verify, sign } from '../gateways/signature.js';
 
@@ -26,6 +26,10 @@ export function createPaymentService({ db, gateway, config }) {
   const finishPayment = db.prepare(
     "UPDATE payments SET status = ?, updated_at = datetime('now') WHERE id = ? AND status = 'PENDING'",
   );
+  // Libera a chave de idempotência para que o cliente possa tentar de novo com ela.
+  const setPaymentError = db.prepare(
+    "UPDATE payments SET status = 'ERROR', idempotency_key = NULL, updated_at = datetime('now') WHERE id = ? AND status = 'PENDING'",
+  );
   const markEvent = db.prepare('INSERT OR IGNORE INTO webhook_events (event_id) VALUES (?)');
 
   const view = (payment, checkoutUrl) => ({
@@ -35,6 +39,11 @@ export function createPaymentService({ db, gateway, config }) {
     gateway: payment.gateway,
     amountCents: payment.amount_cents,
     checkoutUrl,
+  });
+
+  /** O gateway não criou o pagamento: registra o erro e libera nova tentativa. */
+  const registerGatewayError = db.transaction((paymentId, orderId) => {
+    if (setPaymentError.run(paymentId).changes > 0) setOrderStatus.run('FAILED', orderId);
   });
 
   /** Cria (ou reaproveita) um pagamento para o pedido. */
@@ -47,6 +56,10 @@ export function createPaymentService({ db, gateway, config }) {
       const existing = getByKey.get(idempotencyKey);
       if (existing) {
         if (existing.order_id !== orderId) throw conflict('Idempotency-Key já usada em outro pedido');
+        // Outra requisição com a mesma chave ainda espera a resposta do gateway.
+        if (existing.status === 'PENDING' && !existing.checkout_url) {
+          throw conflict('O pagamento ainda está sendo iniciado. Aguarde alguns segundos.');
+        }
         return { payment: view(existing, existing.checkout_url ?? null), created: false };
       }
     }
@@ -66,15 +79,22 @@ export function createPaymentService({ db, gateway, config }) {
     // Nova tentativa depois de falha/cancelamento volta o pedido para "aguardando".
     setOrderStatus.run('PENDING_PAYMENT', orderId);
 
-    const { gatewayReference, checkoutUrl } = await gateway.createPayment({
-      paymentId,
-      orderId,
-      amountCents: order.total_cents,
-      customer: { name: order.customer_name, email: order.customer_email },
-    });
-    setReference.run(gatewayReference, checkoutUrl, paymentId);
+    let result;
+    try {
+      result = await gateway.createPayment({
+        paymentId,
+        orderId,
+        amountCents: order.total_cents,
+        customer: { name: order.customer_name, email: order.customer_email },
+      });
+    } catch (err) {
+      console.error(`Falha no gateway ao criar o pagamento ${paymentId}:`, err.message);
+      registerGatewayError(paymentId, orderId);
+      throw badGateway('Não foi possível iniciar o pagamento agora. Tente novamente.');
+    }
+    setReference.run(result.gatewayReference, result.checkoutUrl, paymentId);
 
-    return { payment: view(getPayment.get(paymentId), checkoutUrl), created: true };
+    return { payment: view(getPayment.get(paymentId), result.checkoutUrl), created: true };
   }
 
   function get(paymentId) {

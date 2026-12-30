@@ -11,8 +11,7 @@ import { createApiRouter } from './routes/api.js';
 import { openapi } from './openapi.js';
 import { HttpError } from './errors.js';
 
-export function createApp(config, db = createDb(config.dbFile)) {
-  const gateway = createGateway(config);
+export function createApp(config, { db = createDb(config.dbFile), gateway = createGateway(config) } = {}) {
   const orders = createOrderService(db);
   const payments = createPaymentService({ db, gateway, config });
 
@@ -39,8 +38,10 @@ export function createApp(config, db = createDb(config.dbFile)) {
     }
     const status = err.status ?? 500;
     if (status >= 500) console.error(err);
+    // Só mensagens escritas por nós (HttpError) podem aparecer em erros 5xx.
+    const hideMessage = status >= 500 && !(err instanceof HttpError);
     res.status(status).json({
-      error: status >= 500 ? 'Erro interno do servidor' : err.message,
+      error: hideMessage ? 'Erro interno do servidor' : err.message,
       ...(err.details ? { details: err.details } : {}),
     });
   });

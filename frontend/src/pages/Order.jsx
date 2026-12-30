@@ -10,6 +10,13 @@ const STATUS = {
   CANCELLED: { title: 'Pagamento cancelado', tone: 'error', text: 'O pagamento foi cancelado. Seu pedido continua salvo e você pode pagar de novo.' },
 };
 
+// O gateway não respondeu: ninguém recusou o pagamento, ele nem chegou a começar.
+const GATEWAY_ERROR = {
+  title: 'Pagamento não iniciado',
+  tone: 'error',
+  text: 'Não conseguimos falar com o gateway de pagamento. Nada foi cobrado e você pode tentar novamente.',
+};
+
 export default function Order() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -40,6 +47,7 @@ export default function Order() {
 
   async function retry() {
     setRetrying(true);
+    setError('');
     try {
       const payment = await api.startPayment(id, crypto.randomUUID());
       navigate(new URL(payment.checkoutUrl, window.location.origin).pathname);
@@ -68,7 +76,7 @@ export default function Order() {
   }
   if (!order) return <p className="muted" role="status">Carregando pedido...</p>;
 
-  const info = STATUS[order.status];
+  const info = order.status === 'FAILED' && order.payment?.status === 'ERROR' ? GATEWAY_ERROR : STATUS[order.status];
 
   return (
     <section className="card" aria-labelledby="order-title">

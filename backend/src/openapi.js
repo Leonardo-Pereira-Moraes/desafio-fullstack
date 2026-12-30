@@ -53,6 +53,7 @@ export const openapi = {
           200: { description: 'Pagamento já existente (idempotência)', content: json(ref('Payment')) },
           404: err('Pedido não encontrado'),
           409: err('Pedido já pago ou pagamento em andamento'),
+          502: err('Falha no gateway; pode tentar novamente'),
         },
       },
     },
@@ -153,7 +154,7 @@ export const openapi = {
         properties: {
           id: { type: 'string' },
           orderId: { type: 'string' },
-          status: { type: 'string', enum: ['PENDING', 'APPROVED', 'DECLINED', 'CANCELLED'] },
+          status: { type: 'string', enum: ['PENDING', 'APPROVED', 'DECLINED', 'CANCELLED', 'ERROR'] },
           gateway: { type: 'string', example: 'mock' },
           amountCents: { type: 'integer' },
           checkoutUrl: { type: 'string', nullable: true },

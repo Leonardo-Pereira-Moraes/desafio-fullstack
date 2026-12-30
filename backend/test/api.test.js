@@ -149,3 +149,44 @@ test('webhook repetido é ignorado e pagamento final não é reaberto', async ()
   assert.equal(late.data.ignored, true);
   assert.equal((await call(`/orders/${order.id}`)).data.status, 'PAID');
 });
+
+test('falha do gateway responde 502 e permite tentar de novo com a mesma chave', async (t) => {
+  t.mock.method(console, 'error', () => {}); // a falha é proposital: não polui a saída dos testes
+  let online = false;
+  const gateway = {
+    name: 'mock',
+    async createPayment({ paymentId }) {
+      if (!online) throw new Error('timeout');
+      return { gatewayReference: `ref_${paymentId}`, checkoutUrl: 'http://localhost/checkout' };
+    },
+  };
+  const { app } = createApp(config, { gateway });
+  const other = await new Promise((resolve) => {
+    const s = app.listen(0, () => resolve(s));
+  });
+  t.after(() => other.close());
+
+  const send = async (path, { headers = {}, body, method = 'POST' } = {}) => {
+    const res = await fetch(`http://localhost:${other.address().port}/api${path}`, {
+      method,
+      headers: { 'content-type': 'application/json', ...headers },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    return { status: res.status, data: await res.json() };
+  };
+
+  const order = (await send('/orders', { body: { customer, items: [{ productId: 'kit-v60', quantity: 1 }] } })).data;
+  const headers = { 'Idempotency-Key': 'tentativa-1' };
+
+  const failed = await send(`/orders/${order.id}/payments`, { headers });
+  assert.equal(failed.status, 502);
+  assert.match(failed.data.error, /Tente novamente/);
+  const after = (await send(`/orders/${order.id}`, { method: 'GET' })).data;
+  assert.equal(after.status, 'FAILED');
+  assert.equal(after.payment.status, 'ERROR');
+
+  online = true;
+  const retry = await send(`/orders/${order.id}/payments`, { headers });
+  assert.equal(retry.status, 201);
+  assert.ok(retry.data.checkoutUrl);
+});
